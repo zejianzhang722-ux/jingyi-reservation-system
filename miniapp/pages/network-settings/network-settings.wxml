@@ -6,10 +6,25 @@
 
   <view class="network-card">
     <text class="card-title">连接状态</text>
-    <text class="current-url">{{baseUrl ? '已设置服务地址' : '未设置服务地址'}}</text>
+    <text class="current-url">{{cloudBusinessEnabled ? '正在使用云端预约服务' : (baseUrl ? '已设置服务地址' : '未设置服务地址')}}</text>
     <view class="status-row {{testStatus}}">
       <view class="status-dot"></view>
       <text class="status-text">{{testMessage}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{showCloudCheck}}" class="network-card">
+    <text class="card-title">微信云开发</text>
+    <view class="input-row">
+      <text class="input-label">使用云端预约服务</text>
+      <switch checked="{{cloudBusinessEnabled}}" bindchange="onCloudBusinessChange" />
+    </view>
+    <view class="status-row {{cloudStatus}}">
+      <view class="status-dot"></view>
+      <text class="status-text">{{cloudMessage}}</text>
+    </view>
+    <view class="button-row">
+      <view class="mini-btn accent" bindtap="onTestCloud">{{cloudStatus === 'testing' ? '测试中…' : '测试云端连接'}}</view>
     </view>
   </view>
 

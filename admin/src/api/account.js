@@ -19,3 +19,7 @@ export function update(id, data) {
 export function remove(id) {
   return request.delete('/admin/accounts/' + id)
 }
+
+export function archive(id) { return request.delete('/admin/accounts/' + id + '/archive') }
+export function restore(id) { return request.post('/admin/accounts/' + id + '/restore') }
+export function batchAction(ids, action) { return request.post('/admin/accounts/batch-action', { ids, action }) }

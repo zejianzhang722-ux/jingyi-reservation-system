@@ -24,3 +24,42 @@
 .state-message { display: block; margin-top: 12rpx; color: #7b8794; font-size: 24rpx; line-height: 1.6; }
 .error-state .state-title { color: var(--btn-danger-bg); }
 .retry-button { width: 100%; margin-top: 28rpx; }
+
+/* 指标卡色块 */
+.stat-card { position: relative; overflow: hidden; }
+.stat-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8rpx; border-radius: 8rpx; }
+.card-blue { background: linear-gradient(135deg, #f2f7ff 0%, #ffffff 60%); }
+.card-blue::before { background: #2f7fd8; }
+.card-orange { background: linear-gradient(135deg, #fff6ec 0%, #ffffff 60%); }
+.card-orange::before { background: #f5a623; }
+.card-purple { background: linear-gradient(135deg, #f6f1ff 0%, #ffffff 60%); }
+.card-purple::before { background: #8e6cef; }
+.card-teal { background: linear-gradient(135deg, #ecfaf8 0%, #ffffff 60%); }
+.card-teal::before { background: #16a3a3; }
+.card-green { background: linear-gradient(135deg, #effaf4 0%, #ffffff 60%); }
+.card-green::before { background: #39b980; }
+
+/* 分区标题色点 */
+.section-title-wrap { display: flex; align-items: center; gap: 12rpx; }
+.dot { width: 14rpx; height: 14rpx; border-radius: 50%; }
+.dot-blue { background: #2f7fd8; }
+.dot-green { background: #39b980; }
+.dot-red { background: #e5593b; }
+.dot-gold { background: #f5a623; }
+
+/* 图例 */
+.legend-row { display: flex; gap: 24rpx; margin: 8rpx 0 4rpx; }
+.legend-item { display: flex; align-items: center; gap: 8rpx; }
+.legend-dot { width: 12rpx; height: 12rpx; border-radius: 50%; }
+.legend-text { font-size: 22rpx; color: #8a99a8; }
+.mini-legend { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 8rpx; }
+
+/* 排行条 */
+.rank-track { height: 12rpx; border-radius: 999rpx; background: #f0f4f9; overflow: hidden; margin-top: 10rpx; }
+.rank-fill { height: 100%; border-radius: 999rpx; background: linear-gradient(90deg, #39b980, #2f7fd8); }
+.rank-row { padding: 18rpx 0; border-top: 1rpx solid #f2f5f9; }
+.rank-row:first-child { border-top: none; }
+
+/* 双图并排 */
+.chart-pair { display: flex; gap: 16rpx; }
+.chart-pair .half { flex: 1; min-width: 0; }

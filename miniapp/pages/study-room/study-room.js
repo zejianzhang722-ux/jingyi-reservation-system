@@ -1,3 +1,4 @@
+var bookingTime = require('../../utils/booking-time')
 var rulesPresenter = require('../../utils/rules-presenter')
 var request = require('../../utils/request')
 var util = require('../../utils/util')
@@ -33,7 +34,7 @@ Page({
     durationStr: '',
     isToday: true,
     showRulesModal: true,
-    rulesContent: '', rulesSections: [],
+    bookingDays: 1, rulesLoaded:false, rulesContent: '', rulesSections: [],
     rulesScrolledToBottom: false,
     rulesCountdown: 5,
     rulesAgreed: false,
@@ -49,7 +50,7 @@ Page({
     }
     var today = util.formatDate(new Date(), 'YYYY-MM-DD')
     this.setData({ roomId: roomId, selectedDate: today, isToday: true })
-    var rulesContent = localData.getRulesByRoomType('study_room')
+    var rulesContent = '正在加载房间开放规则…'
     this.setData({
       rulesContent: rulesContent, rulesSections: rulesPresenter.sections(rulesContent),
       showRulesModal: true,
@@ -63,6 +64,7 @@ Page({
 
   loadRoomInfo: function (roomId) {
     var that = this
+    request.get('/rules', {roomId:roomId}).then(function(data){that.setData({bookingDays:Number((data.rules||{}).advanceDays ?? 3)+1,rulesLoaded:true,rulesContent:data.content || '',rulesSections:data.sections || rulesPresenter.sections(data.content || '')})}).catch(function(){that.setData({rulesLoaded:false,rulesContent:'开放规则加载失败，请返回后重试。',rulesSections:[]})})
     request.get('/room/' + roomId).then(function (data) {
       var openEnd = data.open_end_time || '23:00'
       var closeH = parseInt(openEnd.split(':')[0])
@@ -207,36 +209,7 @@ Page({
     })
   },
 
-  computeHourLists: function () {
-    var startHourList = []
-    for (var i = this.data.openHour; i < this.data.closeHour; i++) {
-      startHourList.push((i < 10 ? '0' + i : '' + i) + ':00')
-      startHourList.push((i < 10 ? '0' + i : '' + i) + ':30')
-    }
-    var endHourList = []
-    var startH = this.data.selectedStartHour != null ? this.data.selectedStartHour : this.data.openHour
-    var startM = this.data.selectedStartMin || 0
-    var startTotalMin = startH * 60 + startM
-    for (var i = this.data.openHour; i <= this.data.closeHour; i++) {
-      if (i * 60 > startTotalMin) endHourList.push((i < 10 ? '0' + i : '' + i) + ':00')
-      if (i * 60 + 30 > startTotalMin && i < this.data.closeHour) endHourList.push((i < 10 ? '0' + i : '' + i) + ':30')
-    }
-    var startIdx = 0
-    for (var i = 0; i < startHourList.length; i++) {
-      var parts = startHourList[i].split(':')
-      if (parseInt(parts[0]) === startH && parseInt(parts[1]) === startM) {
-        startIdx = i
-        break
-      }
-    }
-    this.setData({
-      startHourList: startHourList,
-      endHourList: endHourList,
-      startHourIndex: startIdx,
-      endHourIndex: 0
-    })
-    this.updateTimeDisplay()
-  },
+  computeHourLists: bookingTime.compute,
 
   updateTimeDisplay: function () {
     var startH = this.data.selectedStartHour != null ? this.data.selectedStartHour : this.data.openHour
@@ -301,31 +274,14 @@ Page({
     this.computeHourLists()
   },
 
-  onStartHourChange: function (e) {
-    var idx = Number(e.detail.value)
-    var selected = this.data.startHourList[idx]
-    if (!selected) return
-    var parts = selected.split(':')
-    this.setData({
-      selectedStartHour: parseInt(parts[0]),
-      selectedStartMin: parseInt(parts[1])
-    })
-    this.computeHourLists()
-  },
+  onStartHourChange: function(e){bookingTime.change(this,e,true)},
+  onEndHourChange: function(e){bookingTime.change(this,e,false)},
 
-  onEndHourChange: function (e) {
-    var idx = Number(e.detail.value)
-    var selected = this.data.endHourList[idx]
-    if (!selected) return
-    var parts = selected.split(':')
-    this.setData({
-      selectedEndHour: parseInt(parts[0]),
-      selectedEndMin: parseInt(parts[1])
-    })
-    this.updateTimeDisplay()
-  },
 
   onConfirmTime: function () {
+    var timeError=bookingTime.error(this.data)
+    if(timeError){wx.showToast({title:timeError,icon:'none'});return}
+
     var blocked = bookingPolicy.blockReason(this.data.room, 'personal')
     if (blocked) { wx.showToast({ title: blocked, icon: 'none' }); return }
     var startTotalMin = this.data.selectedStartHour * 60 + (this.data.selectedStartMin || 0)
@@ -407,7 +363,7 @@ Page({
 
   onRulesAgreeChange: function () {
     if (!this.data.rulesScrolledToBottom) {
-      wx.showToast({ title: '请先阅读完管理制度', icon: 'none' })
+      wx.showToast({ title: '请先阅读完使用须知', icon: 'none' })
       return
     }
     if (this.data.rulesCountdown > 0) {
@@ -418,6 +374,7 @@ Page({
   },
 
   onRulesConfirm: function () {
+    if (!this.data.rulesLoaded) { wx.showToast({title:'请等待开放规则加载完成',icon:'none'});return }
     if (!this.data.rulesAgreed) {
       wx.showToast({ title: '请勾选确认', icon: 'none' })
       return

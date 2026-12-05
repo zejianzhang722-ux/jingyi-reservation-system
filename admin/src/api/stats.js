@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
-export function getDashboard() {
-  return request.get('/stats/dashboard')
+export function getDashboard(params) {
+  return request.get('/stats/dashboard', {params})
 }
 
 export function getReservations(params) {

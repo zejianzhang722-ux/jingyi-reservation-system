@@ -1,4 +1,5 @@
 const storage = {
+  reservationTransport: 'http',
   token: 'expired-token',
   refreshToken: 'refresh-token'
 }

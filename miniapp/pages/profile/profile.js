@@ -3,6 +3,7 @@ var util = require('../../utils/util')
 var auth = require('../../utils/auth')
 var roleModel = require('../../utils/role-model')
 var pageMotion = require('../../utils/page-motion')
+var appInfo = require('../../config/app-info')
 
 Page({
   data: {
@@ -17,15 +18,20 @@ Page({
       { key: 'editProfile', name: '个人信息编辑', icon: 'profile', tone: 'blue' },
       { key: 'creditDetail', name: '信用分明细', icon: 'star', tone: 'gold' },
       { key: 'usageStats', name: '使用统计', icon: 'chart', tone: 'green' },
-      { key: 'rules', name: '管理制度', icon: 'document', tone: 'blue' },
+      { key: 'rules', name: '使用须知', icon: 'document', tone: 'blue' },
       { key: 'feedback', name: '帮助反馈', icon: 'chat', tone: 'cyan' },
-      { key: 'network', name: '网络设置', icon: 'network', tone: 'purple' },
       { key: 'subscribe', name: '订阅消息管理', icon: 'bell', tone: 'gold' },
-      { key: 'about', name: '关于系统', icon: 'info', tone: 'gray' },
+      { key: 'about', name: '关于应用', icon: 'info', tone: 'gray' },
       { key: 'logout', name: '退出登录', icon: 'logout', tone: 'red' }
     ]
   },
 
+  onMotionChange: function (e) {
+    wx.setStorageSync('reducedMotion', e.detail.value ? 'on' : 'off')
+    pageMotion.replayPageMotion(this)
+  },
+  onHide: function () { this._hidden = true },
+  onUnload: function () { this._hidden = true },
   onLoad: function () {
     if (auth.isLoggedIn() && roleModel.isGuideRole(auth.getUserRole())) {
       wx.reLaunch({ url: '/pages/admin-profile/admin-profile' })
@@ -35,6 +41,7 @@ Page({
   },
 
   onShow: function () {
+    this._hidden = false
     if (auth.isLoggedIn() && roleModel.isGuideRole(auth.getUserRole())) {
       wx.reLaunch({ url: '/pages/admin-profile/admin-profile' })
       return
@@ -54,7 +61,7 @@ Page({
     if (isNaN(score)) score = 100
     var name = userInfo.name || userInfo.real_name || userInfo.realName || userInfo.nickname || '我'
     var avatar = userInfo.avatar || ''
-    var avatarUrl = avatar ? avatar + (avatar.indexOf('?') === -1 ? '?t=' : '&t=') + Date.now() : '/images/default-avatar.png'
+    var avatarUrl = avatar ? (avatar.indexOf('cloud://') === 0 ? avatar : avatar + (avatar.indexOf('?') === -1 ? '?t=' : '&t=') + Date.now()) : '/images/default-avatar.png'
     this.setData({
       userInfo: userInfo,
       avatarUrl: avatarUrl,
@@ -94,16 +101,13 @@ Page({
       case 'feedback':
         wx.navigateTo({ url: '/pages/feedback/feedback' })
         break
-      case 'network':
-        wx.navigateTo({ url: '/pages/network-settings/network-settings' })
-        break
       case 'subscribe':
         wx.navigateTo({ url: '/pages/subscribe-settings/subscribe-settings' })
         break
       case 'about':
         wx.showModal({
-          title: '关于系统',
-          content: '敬一书院功能房预约管理系统 v1.0.0',
+          title: '关于应用',
+          content: appInfo.name + ' v1.0.0',
           showCancel: false
         })
         break
@@ -181,56 +185,13 @@ Page({
       return
     }
     wx.showLoading({ title: '上传中...' })
-    wx.uploadFile({
-      url: request.getBaseUrl() + '/user/avatar',
-      filePath: filePath,
-      name: 'avatar',
-      header: {
-        Authorization: 'Bearer ' + auth.getToken()
-      },
-      success: function (res) {
-        var data = {}
-        try {
-          data = JSON.parse(res.data)
-        } catch (e) {
-          wx.showToast({ title: '头像上传接口返回异常', icon: 'none' })
-          return
-        }
-
-        if ((res.statusCode === 401 || data.code === 401) && !that._avatarRetried) {
-          that._avatarRetried = true
-          request.refreshAccessToken().then(function () {
-            that.uploadAvatar(filePath)
-          }).catch(function () {
-            request.clearAuthAndRedirect()
-          })
-          return
-        }
-
-        if (data.code === 0 || data.code === 200) {
-          if (data.data && data.data.avatar) {
-            var userInfo = auth.setUserInfo(Object.assign({}, that.data.userInfo || {}, { avatar: data.data.avatar }))
-            var name = userInfo.name || userInfo.real_name || userInfo.realName || userInfo.nickname || '我'
-            that.setData({
-              userInfo: userInfo,
-              avatarUrl: userInfo.avatar + (userInfo.avatar.indexOf('?') === -1 ? '?t=' : '&t=') + Date.now(),
-              avatarFallbackText: String(name).slice(0, 1) || '我',
-              avatarLoadError: false
-            })
-          }
-          wx.showToast({ title: '头像更新成功', icon: 'success' })
-          that._avatarRetried = false
-          that.loadUserInfo()
-        } else {
-          wx.showToast({ title: data.message || '上传失败', icon: 'none' })
-        }
-      },
-      fail: function () {
-        wx.showToast({ title: '上传失败', icon: 'none' })
-      },
-      complete: function () {
-        wx.hideLoading()
-      }
-    })
+    require('../../utils/upload-image').upload(filePath, 'avatar').then(function(data) {
+      if (!data.avatar) throw new Error('头像上传响应异常')
+      auth.setUserInfo(Object.assign({}, that.data.userInfo || {}, { avatar: data.avatar }))
+      that.loadUserInfo()
+      wx.showToast({ title: '头像更新成功', icon: 'success' })
+    }).catch(function(error) {
+      wx.showToast({ title: error.message || '头像上传失败', icon: 'none' })
+    }).then(function() { wx.hideLoading() })
   }
 })

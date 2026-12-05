@@ -1,9 +1,9 @@
-<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
+<view class="container {{reducedMotion ? 'motion-reduced' : ''}} motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
   <view class="profile-header">
     <view class="avatar-wrap"><view class="avatar-icon">{{avatarInitial}}</view></view>
     <view class="profile-info">
-      <text class="profile-name">{{adminInfo.name || adminInfo.realName || adminInfo.real_name || adminInfo.username || '管理员'}}</text>
-      <text class="profile-role">{{roleLabel || '管理员'}}</text>
+      <text class="profile-name">{{adminInfo.name || adminInfo.realName || adminInfo.real_name || adminInfo.username || '协助者'}}</text>
+      <text class="profile-role">{{roleLabel || '协助者'}}</text>
     </view>
   </view>
 
@@ -19,6 +19,7 @@
       <view class="icon icon-chevron menu-arrow-icon"></view>
     </view>
   </view>
+  <view class="card"><text>减少动画（低性能手机默认开启）</text><switch checked="{{reducedMotion}}" bindchange="onMotionChange" aria-label="减少动画" /></view>
 </view>
 <admin-nav selected="profile"></admin-nav>
 

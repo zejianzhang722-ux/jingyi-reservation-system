@@ -1,4 +1,9 @@
 var networkConfig = require('./network-config')
+var cloudApi = require('./cloud-api')
+
+function sendRequest(options) {
+  return cloudApi.isEnabled() ? cloudApi.send(options) : wx.request(options)
+}
 
 var config = {
   baseUrl: '',
@@ -42,7 +47,7 @@ function setNetworkConfig(nextConfig) {
 
 function testConnection() {
   return new Promise(function (resolve, reject) {
-    wx.request({
+    sendRequest({
       url: networkConfig.buildHealthUrl(config.baseUrl),
       method: 'GET',
       timeout: 8000,
@@ -75,18 +80,22 @@ function clearAuthAndRedirect() {
   wx.removeStorageSync('token')
   wx.removeStorageSync('refreshToken')
   wx.removeStorageSync('userInfo')
-  wx.redirectTo({ url: '/pages/login/login' })
+  wx.redirectTo({ url: require('./admin-notice').currentLoginUrl() })
 }
 
+// 并发 401 时只刷新一次，避免多个请求各自刷新导致后到者失败被踢下线
+var refreshingPromise = null
+
 function refreshAccessToken() {
-  return new Promise(function (resolve, reject) {
+  if (refreshingPromise) return refreshingPromise
+  refreshingPromise = new Promise(function (resolve, reject) {
     var token = wx.getStorageSync('token')
     var refreshToken = wx.getStorageSync('refreshToken')
     if (!token || !refreshToken) {
       reject({ message: '登录状态已失效，请重新登录' })
       return
     }
-    wx.request({
+    sendRequest({
       url: config.baseUrl + '/auth/refresh',
       method: 'POST',
       data: { refreshToken: refreshToken },
@@ -96,6 +105,10 @@ function refreshAccessToken() {
       },
       timeout: config.timeout,
       success: function (res) {
+        if (wx.getStorageSync('token') !== token || wx.getStorageSync('refreshToken') !== refreshToken) {
+          reject({ message: '登录身份已变化，请重新打开页面', identityChanged: true })
+          return
+        }
         if (res.data && res.data.code === 200 && res.data.data && res.data.data.token) {
           wx.setStorageSync('token', res.data.data.token)
           if (res.data.data.refreshToken) wx.setStorageSync('refreshToken', res.data.data.refreshToken)
@@ -108,12 +121,18 @@ function refreshAccessToken() {
         reject({ message: '登录状态刷新失败，请重新登录' })
       }
     })
+  }).then(function (value) {
+    refreshingPromise = null
+    return value
+  }, function (error) {
+    refreshingPromise = null
+    throw error
   })
+  return refreshingPromise
 }
-
-function request(options) {
+function performRequest(options) {
   return new Promise(function (resolve, reject) {
-    if (!config.baseUrl) {
+    if (!config.baseUrl && !cloudApi.isEnabled()) {
       var emptyMsg = '未设置服务器地址，请在网络设置中填写局域网地址或正式域名'
       if (!options.silent) {
         wx.showToast({ title: emptyMsg, icon: 'none', duration: 2500 })
@@ -129,7 +148,7 @@ function request(options) {
     if (token) {
       header.Authorization = 'Bearer ' + token
     }
-    wx.request({
+    sendRequest({
       url: config.baseUrl + options.url,
       method: options.method || 'GET',
       data: options.data || {},
@@ -138,11 +157,16 @@ function request(options) {
       success: function (res) {
         var dataCode = res.data && Number(res.data.code)
         if (res.statusCode === 401 || dataCode === 401) {
+          if (/^\/auth\/login(?:\/|$)/.test(options.url)) {
+            reject({ message: normalizeErrorMessage((res.data && res.data.message) || '账号或密码错误'), code: 401 })
+            return
+          }
+          if (wx.getStorageSync('token') !== token) { reject({ message: '登录身份已变化，请重新打开页面', identityChanged: true }); return }
           if (!options._retried) {
             refreshAccessToken().then(function () {
-              request(Object.assign({}, options, { _retried: true })).then(resolve).catch(reject)
+              performRequest(Object.assign({}, options, { _retried: true })).then(resolve).catch(reject)
             }).catch(function (err) {
-              clearAuthAndRedirect()
+              if (!err.identityChanged && wx.getStorageSync('token') === token) clearAuthAndRedirect()
               reject(err)
             })
             return
@@ -170,6 +194,35 @@ function request(options) {
       }
     })
   })
+}
+
+// Share only pending reads, never completed responses. A write starts a new read
+// generation so a page returning after booking cannot reuse an older read.
+var pendingReads = Object.create(null)
+var readGeneration = 0
+function stableKey(value) {
+  if (!value || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return '[' + value.map(stableKey).join(',') + ']'
+  return '{' + Object.keys(value).sort().map(function (key) {
+    return JSON.stringify(key) + ':' + stableKey(value[key])
+  }).join(',') + '}'
+}
+function request(options) {
+  if (String(options.method || 'GET').toUpperCase() !== 'GET') {
+    readGeneration++
+    return performRequest(options)
+  }
+  var key = stableKey([readGeneration, config.baseUrl, cloudApi.isEnabled(), wx.getStorageSync('token'), options.url, options.data || {}, options.header || {}, !!options.silent])
+  if (pendingReads[key]) return pendingReads[key]
+  var pending = performRequest(options).then(function (value) {
+    delete pendingReads[key]
+    return value
+  }, function (error) {
+    delete pendingReads[key]
+    throw error
+  })
+  pendingReads[key] = pending
+  return pending
 }
 
 function get(url, data, options) {

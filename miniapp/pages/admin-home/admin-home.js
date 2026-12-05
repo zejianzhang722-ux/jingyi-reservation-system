@@ -1,3 +1,4 @@
+var subscribeMessage = require('../../services/subscribeMessage')
 var dialog = require('../../utils/dialog')
 var request = require('../../utils/request')
 var auth = require('../../utils/auth')
@@ -60,7 +61,8 @@ Page({
     listStatus: 'loading',
     listError: '',
     pendingList: [],
-    roleName: '管理员',
+    roleName: '协助者',
+    accountLabel: '',
     canSwitchQueue: false,
     canManageFeedback: false,
     processingById: {},
@@ -70,7 +72,7 @@ Page({
     var role = auth.getUserRole()
     if (auth.isLoggedIn() && roleModel.isDormRole(role)) { wx.reLaunch({ url: auth.getAdminHome() }); return false }
     if (!auth.isLoggedIn() || !auth.isAdmin() || !adminPolicy.can(role, 'ordinaryApproval')) {
-      wx.reLaunch({ url: '/pages/login/login' })
+      wx.reLaunch({ url: require('../../utils/admin-notice').currentLoginUrl() })
       return false
     }
     return true
@@ -82,10 +84,12 @@ Page({
       queueType = adminPolicy.queueType(role, requestedQueue)
     }
     this._loadedRole = role
+    this._loadedAccount = String((auth.getUserInfo() || {}).id || '')
     this.setData({
       roleName: roleModel.label(role),
+      accountLabel: (auth.getUserInfo() || {}).username || (auth.getUserInfo() || {}).name || '当前管理员',
       queueType: queueType,
-      queueLabel: queueType === 'counselor' ? '辅导员审核' : '预约审核',
+      queueLabel: queueType === 'counselor' ? '重点预约复核' : '预约审核',
       canSwitchQueue: adminPolicy.can(role, 'counselorApproval'),
       canManageFeedback: adminPolicy.can(role, 'feedbackManage')
     })
@@ -108,6 +112,7 @@ Page({
     return this._roleReloadPromise
   },
   isRequestContextCurrent: function (expectedRole, expectedQueue) {
+    if (this._hidden) return false
     var role = auth.getUserRole()
     if (!auth.isLoggedIn() || !auth.isAdmin() || !adminPolicy.can(role, 'ordinaryApproval')) {
       this.invalidateHomeRequests()
@@ -133,11 +138,14 @@ Page({
     var requestedQueue = options && (options.type || options.queueType)
     this.applyRole(auth.getUserRole(), requestedQueue)
   },
+  onHide: function () { this._hidden = true; this.invalidateHomeRequests() },
+  onUnload: function () { this._hidden = true; this.invalidateHomeRequests() },
   onShow: function () {
+    this._hidden = false
     if (!this.ensureAdmin()) return
     pageMotion.replayPageMotion(this)
     var role = auth.getUserRole()
-    if (this._loadedRole !== role) {
+    if (this._loadedRole !== role || this._loadedAccount !== String((auth.getUserInfo() || {}).id || '')) {
       this.applyRole(role)
       this.setData({ pendingList: [], listStatus: 'loading', listError: '' })
     }
@@ -260,6 +268,7 @@ Page({
     return request.get('/audit/pending', {
       type: this.data.queueType,
       page: 1,
+      sort: 'start_asc',
       pageSize: 10
     }, { silent: true }).then(function (data) {
       if (requestVersion !== that._pendingRequestVersion || !that.isRequestContextCurrent(role, queueType)) return
@@ -287,7 +296,7 @@ Page({
     this._loadedRole = role
     this.setData({
       queueType: queueType,
-      queueLabel: queueType === 'counselor' ? '辅导员重点审核' : '普通预约审核',
+      queueLabel: queueType === 'counselor' ? '专项审核人重点审核' : '普通预约审核',
       pendingList: [],
       listStatus: 'loading',
       listError: ''
@@ -342,6 +351,15 @@ Page({
   },
   showScanError: function (message) {
     wx.showToast({ title: message || '扫码签到失败', icon: 'none', duration: 2500 })
+  },
+  onEnableReminder: function () {
+    if (!this.ensureAdmin()) return
+    subscribeMessage.requestSubscribe(['ADMIN_PENDING'], function (result) {
+      if(result && result.identityChanged){wx.showToast({title:'身份已切换，请重新开启提醒',icon:'none'});return}
+      if(result && result.quotaSyncFailed){wx.showToast({title:'微信已授权，提醒额度暂未同步',icon:'none'});return}
+      if (result && String(result.errMsg || '').indexOf('fail') >= 0) wx.showToast({ title: '提醒未开启，请稍后重试', icon: 'none' })
+      else {var template=subscribeMessage.templates && subscribeMessage.templates.ADMIN_PENDING;wx.showToast({title:template && result && result[template.templateId]==='accept'?'已为当前管理员开启提醒':'本次未开启提醒',icon:'none'})}
+    })
   },
   onScanCheckin: function () {
     if (!this.ensureAdmin() || !adminPolicy.can(auth.getUserRole(), 'scanCheckin')) return

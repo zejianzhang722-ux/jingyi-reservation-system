@@ -17,6 +17,8 @@
     <view class="tab {{!filterPreset && filterStatus === 'checked_in' ? 'active' : ''}}" bindtap="onFilter" data-status="checked_in">使用中</view>
     <view class="tab {{!filterPreset && filterStatus === 'completed' ? 'active' : ''}}" bindtap="onFilter" data-status="completed">已完成</view>
   </view>
+  <view wx:if="{{loadError}}" role="alert"><text>{{loadError}}</text><button bindtap="loadData">重新加载</button></view>
+  <view wx:if="{{loading && !list.length}}">正在加载预约…</view>
   <view class="reservation-list" wx:if="{{list.length > 0}}">
     <view class="reservation-item" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="onViewDetail">
       <view class="item-top">
@@ -38,7 +40,7 @@
       </view>
     </view>
   </view>
-  <view class="empty" wx:else><text>暂无预约记录</text></view>
+  <view class="empty" wx:elif="{{!loading && !loadError}}"><text>暂无预约记录</text></view>
   <view class="ui-btn ui-btn-ghost load-more" wx:if="{{hasMore && list.length > 0}}" bindtap="onLoadMore" aria-role="button" aria-label="加载更多预约">加载更多</view>
 </view>
 

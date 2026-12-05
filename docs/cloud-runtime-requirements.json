@@ -1,0 +1,14 @@
+{
+  "environmentId": "reserve-a-room-d4g774yxc0f7eca31",
+  "appId": "wx32664cf227b1a20f",
+  "function": "reservationApi",
+  "currentVerifiedRuntime": "Nodejs16.13 with Jimp image fallback",
+  "recommendedRuntime": "Nodejs20.19",
+  "recommendedTimeoutSeconds": 60,
+  "recommendedMemoryMB": 256,
+  "timer": { "name": "reservationMaintenance", "cron": "0 */5 * * * * *" },
+  "databaseClientRules": { "read": false, "write": false },
+  "storageClientRules": { "read": false, "write": false },
+  "publicGatewayPath": "/api/v1",
+  "paidResourcesPurchased": false
+}

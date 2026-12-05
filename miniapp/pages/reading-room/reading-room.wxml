@@ -1,4 +1,6 @@
 <view class="container motion-page motion-stack">
+  <view wx:if="{{statusLoading}}" class="status-card"><text>正在核实在馆状态…</text></view>
+  <view wx:if="{{statusError}}" class="status-card"><text>{{statusError}}</text><button class="ui-btn ui-btn-ghost" bindtap="checkCurrentStatus">重新加载</button></view>
   <view class="reading-header">
     <view class="reading-icon"></view>
     <text class="reading-title">阅览室登记</text>

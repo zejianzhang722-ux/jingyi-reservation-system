@@ -4,7 +4,7 @@ const path = require('path')
 const root = path.resolve(__dirname, '..')
 const storage = {
   token: 'admin-token',
-  userInfo: { id: 1, role: 'admin', name: '管理员' }
+  userInfo: { id: 1, role: 'admin', name: '协助者' }
 }
 const navCalls = []
 const toastCalls = []
@@ -144,16 +144,16 @@ async function main() {
   request.get = originalGet
 
   const adminManage = getManageKeysForRole('admin')
-  assertIncludesAll(adminManage.keys, ['pending', 'reservation', 'rooms', 'users', 'violations', 'stats'], '导生管理员移动菜单应包含')
-  assertExcludesAll(adminManage.keys, ['counselorPending', 'poster', 'blacklist', 'feedback', 'announcement'], '导生管理员移动菜单不应包含')
+  assertIncludesAll(adminManage.keys, ['pending', 'reservation', 'rooms', 'users', 'violations', 'stats'], '预约协助者移动菜单应包含')
+  assertExcludesAll(adminManage.keys, ['counselorPending', 'poster', 'blacklist', 'feedback', 'announcement'], '预约协助者移动菜单不应包含')
 
   const counselorManage = getManageKeysForRole('counselor')
   assertIncludesAll(counselorManage.keys, ['pending', 'counselorPending', 'reservation', 'rooms', 'users', 'violations', 'blacklist', 'feedback', 'poster', 'stats'], '辅导员移动菜单应包含')
   assertExcludesAll(counselorManage.keys, ['announcement'], '辅导员移动菜单不应包含')
 
   const superAdminManage = getManageKeysForRole('super_admin')
-  assertIncludesAll(superAdminManage.keys, ['pending', 'counselorPending', 'reservation', 'rooms', 'users', 'violations', 'blacklist', 'feedback', 'poster', 'stats'], '导生会会长团移动菜单应包含现场业务入口')
-  assertExcludesAll(superAdminManage.keys, ['announcement', 'accounts', 'backup', 'logs', 'config'], '导生会会长团移动菜单不应包含电脑专属入口')
+  assertIncludesAll(superAdminManage.keys, ['pending', 'counselorPending', 'reservation', 'rooms', 'users', 'violations', 'blacklist', 'feedback', 'poster', 'stats'], '预约负责人移动菜单应包含现场业务入口')
+  assertExcludesAll(superAdminManage.keys, ['announcement', 'accounts', 'backup', 'logs', 'config'], '预约负责人移动菜单不应包含电脑专属入口')
 
   const managePage = counselorManage.page
   assert(typeof managePage.goToStatsOverview === 'function', '管理页应提供数据统计入口')
@@ -166,10 +166,10 @@ async function main() {
   assert(navCalls[0] && navCalls[0].type === 'redirectTo' && navCalls[0].url === '/pages/admin-home/admin-home?queueType=counselor', '重点审核入口应替换当前管理页并明确携带 counselor 队列参数')
   navCalls.length = 0
   managePage.goToStatsOverview()
-  assert(navCalls[0] && navCalls[0].url === '/pages/admin-stats/admin-stats', '数据统计应进入管理员统计页')
+  assert(navCalls[0] && navCalls[0].url === '/pages/admin-stats/admin-stats', '数据统计应进入协助者统计页')
   navCalls.length = 0
   managePage.goToCreditManage()
-  assert(navCalls[0] && navCalls[0].url === '/pages/admin-credit/admin-credit', '信用管理应进入管理员信用页')
+  assert(navCalls[0] && navCalls[0].url === '/pages/admin-credit/admin-credit', '信用管理应进入协助者信用页')
   navCalls.length = 0
   managePage.onItemTap({ currentTarget: { dataset: { key: 'poster' } } })
   assert(navCalls[0] && navCalls[0].url === '/pages/admin-poster/admin-poster', '海报审核应进入预留海报审核页')
@@ -181,19 +181,19 @@ async function main() {
   assert(navCalls[0] && navCalls[0].url === '/pages/admin-credit/admin-credit?tab=blacklist', '黑名单应进入信用页对应标签')
 
   const adminPolicy = require('../miniapp/utils/admin-policy')
-  assert(adminPolicy.can('admin', 'ordinaryApproval'), '导生管理员应有普通审批能力')
-  assert(!adminPolicy.can('admin', 'counselorApproval'), '导生管理员不应有辅导员审核能力')
+  assert(adminPolicy.can('admin', 'ordinaryApproval'), '预约协助者应有普通审批能力')
+  assert(!adminPolicy.can('admin', 'counselorApproval'), '预约协助者不应有重点预约复核能力')
   assert(adminPolicy.can('counselor', 'posterReview'), '辅导员应有海报审核能力')
-  assert(adminPolicy.can('super_admin', 'posterReview'), '导生会会长团应复用现场移动能力')
+  assert(adminPolicy.can('super_admin', 'posterReview'), '预约负责人应复用现场移动能力')
   assert(!adminPolicy.can('unknown', 'reservationView'), '未知角色不应获得移动管理能力')
-  assert(adminPolicy.queueType('admin', 'counselor') === 'admin', '导生管理员不能切换到辅导员审批队列')
-  assert(adminPolicy.queueType('counselor', 'counselor') === 'counselor', '辅导员可进入辅导员审核队列')
-  assert(adminPolicy.queueType('super_admin', 'counselor') === 'counselor', '导生会会长团可进入辅导员审核队列')
-  assert(adminPolicy.defaultQueueType('admin') === 'admin', '导生管理员默认进入普通审核')
+  assert(adminPolicy.queueType('admin', 'counselor') === 'admin', '预约协助者不能切换到辅导员审批队列')
+  assert(adminPolicy.queueType('counselor', 'counselor') === 'counselor', '辅导员可进入重点预约复核队列')
+  assert(adminPolicy.queueType('super_admin', 'counselor') === 'counselor', '预约负责人可进入重点预约复核队列')
+  assert(adminPolicy.defaultQueueType('admin') === 'admin', '预约协助者默认进入普通审核')
   assert(adminPolicy.defaultQueueType('counselor') === 'counselor', '辅导员默认进入重点审核')
-  assert(adminPolicy.defaultQueueType('super_admin') === 'counselor', '导生会会长团默认优先进入重点审核')
-  assert(adminPolicy.canQuickApprove('admin', 'pending'), '导生管理员可快速处理预约审核')
-  assert(!adminPolicy.canQuickApprove('counselor', 'counselor_pending'), '辅导员审核不得在卡片直接通过')
+  assert(adminPolicy.defaultQueueType('super_admin') === 'counselor', '预约负责人默认优先进入重点审核')
+  assert(adminPolicy.canQuickApprove('admin', 'pending'), '预约协助者可快速处理预约审核')
+  assert(!adminPolicy.canQuickApprove('counselor', 'counselor_pending'), '重点预约复核不得在卡片直接通过')
 
   const approvalPresenter = require('../miniapp/utils/admin-approval-presenter')
   const priorityCard = approvalPresenter.toCard({
@@ -217,14 +217,14 @@ async function main() {
   assert(priorityCard.date === '2026-07-17' && priorityCard.timeSlot === '14:00-17:00', '审批卡应统一日期和时间段')
   assert(priorityCard.purpose === '观影活动' && priorityCard.participants === 20, '审批卡应统一用途和参与人数')
   assert(priorityCard.status === 'counselor_pending', '审批卡应保留审核状态')
-  assert(priorityCard.queueLabel === '辅导员审核' && priorityCard.isPriority, '重点预约应有文字标签')
+  assert(priorityCard.queueLabel === '重点预约复核' && priorityCard.isPriority, '重点预约应有文字标签')
 
   const detailAppJson = require('../miniapp/app.json')
-  assert(detailAppJson.pages.indexOf('pages/admin-reservation-detail/admin-reservation-detail') !== -1, 'app.json 应注册管理员预约详情页')
+  assert(detailAppJson.pages.indexOf('pages/admin-reservation-detail/admin-reservation-detail') !== -1, 'app.json 应注册协助者预约详情页')
   const adminReservationDetailWxml = fs.readFileSync(path.join(root, 'miniapp/pages/admin-reservation-detail/admin-reservation-detail.wxml'), 'utf8')
-  assert(adminReservationDetailWxml.indexOf('信用分') !== -1, '管理员预约详情页应展示申请人信用分')
-  assert(adminReservationDetailWxml.indexOf('我的预约') === -1, '管理员预约详情页不得出现学生端“我的预约”入口')
-  assert(adminReservationDetailWxml.indexOf('取消预约') === -1, '管理员预约详情页不得出现学生端取消预约动作')
+  assert(adminReservationDetailWxml.indexOf('信用分') !== -1, '协助者预约详情页应展示申请人信用分')
+  assert(adminReservationDetailWxml.indexOf('我的预约') === -1, '协助者预约详情页不得出现学生端“我的预约”入口')
+  assert(adminReservationDetailWxml.indexOf('取消预约') === -1, '协助者预约详情页不得出现学生端取消预约动作')
 
   const ordinaryCard = approvalPresenter.toCard({
     id: '6',
@@ -250,7 +250,7 @@ async function main() {
 
   const fallbackCard = approvalPresenter.toCard({})
   assert(fallbackCard.userName === '姓名未提供' && fallbackCard.studentId === '学号未提供', '审批卡应补齐姓名和学号缺省值')
-  assert(fallbackCard.roomName === '房间未提供' && fallbackCard.roomTypeLabel === '其他空间' && fallbackCard.buildingLabel === '全院', '审批卡应补齐空间缺省值')
+  assert(fallbackCard.roomName === '房间未提供' && fallbackCard.roomTypeLabel === '其他空间' && fallbackCard.buildingLabel === '楼栋信息暂缺', '审批卡应补齐空间缺省值')
   assert(fallbackCard.purpose === '用途未填写' && fallbackCard.participants === 0, '审批卡应补齐用途和人数缺省值')
   assert(fallbackCard.queueLabel === '预约审核' && !fallbackCard.isPriority, '缺省状态应按预约审核展示')
 
@@ -283,13 +283,13 @@ async function main() {
   let creditPage = loadPage('miniapp/pages/admin-credit/admin-credit.js')
   creditPage.onLoad.call(creditPage, { tab: 'blacklist' })
   await flushPromises()
-  assert(creditPage.data.tabs.map(function(tab) { return tab.key }).join(',') === 'violations', '导生管理员信用页只能显示违规记录')
-  assert(creditPage.data.activeTab === 'violations', '导生管理员通过旧链接进入黑名单时应回退到违规记录')
-  assert(capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/credit/violations' }), '导生管理员信用页应加载违规记录')
-  assert(!capabilityCalls.some(function(call) { return call.url === '/credit/blacklist' }), '导生管理员不得通过旧链接请求黑名单')
+  assert(creditPage.data.tabs.map(function(tab) { return tab.key }).join(',') === 'violations', '预约协助者信用页只能显示违规记录')
+  assert(creditPage.data.activeTab === 'violations', '预约协助者通过旧链接进入黑名单时应回退到违规记录')
+  assert(capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/credit/violations' }), '预约协助者信用页应加载违规记录')
+  assert(!capabilityCalls.some(function(call) { return call.url === '/credit/blacklist' }), '预约协助者不得通过旧链接请求黑名单')
   creditPage.onUnban.call(creditPage, { currentTarget: { dataset: { id: 1 } } })
   await flushPromises()
-  assert(!capabilityCalls.some(function(call) { return call.method === 'PUT' && call.url === '/credit/blacklist/1' }), '导生管理员直接调用解除黑名单也不得发请求')
+  assert(!capabilityCalls.some(function(call) { return call.method === 'PUT' && call.url === '/credit/blacklist/1' }), '预约协助者直接调用解除黑名单也不得发请求')
 
   ;['counselor', 'super_admin'].forEach(function(role) {
     storage.userInfo.role = role
@@ -310,17 +310,17 @@ async function main() {
     toastCalls.length = 0
     var usersPage = loadPage('miniapp/pages/admin-users/admin-users.js')
     usersPage.onLoad.call(usersPage)
-    assert(usersPage.data.canManageStudents === undefined, role + ' 移动端宿生页不应保留宿生管理开关（调分/停用属super_admin 专属，小程序不承载）')
-    assert(!capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/user/list' }), role + ' 宿生页 onLoad 只校验权限，不应重复读取')
+    assert(usersPage.data.canManageStudents === undefined, role + ' 移动端预约者页不应保留预约者管理开关（调分/停用属super_admin 专属，小程序不承载）')
+    assert(!capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/user/list' }), role + ' 预约者页 onLoad 只校验权限，不应重复读取')
     usersPage.onShow.call(usersPage)
-    assert(capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/user/list' }), role + ' 移动端宿生页仍应允许查看列表')
-    assert(capabilityCalls.filter(function(call) { return call.method === 'GET' && call.url === '/user/list' }).length === 1, role + ' 宿生页首次 onLoad + onShow 只能读取一次')
-    // 调分/停用入口已整体移除，宿生页不应再暴露任何写操作方法
-    assert(typeof usersPage.onAdjustCredit === 'undefined' && typeof usersPage.onToggleStatus === 'undefined', role + ' 宿生页不应保留调分/停用处理函数')
-    assert(!capabilityCalls.some(function(call) { return call.url.indexOf('/student-ops/') === 0 }), role + ' 宿生页不应发起宿生管理写请求')
+    assert(capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/user/list' }), role + ' 移动端预约者页仍应允许查看列表')
+    assert(capabilityCalls.filter(function(call) { return call.method === 'GET' && call.url === '/user/list' }).length === 1, role + ' 预约者页首次 onLoad + onShow 只能读取一次')
+    // 调分/停用入口已整体移除，预约者页不应再暴露任何写操作方法
+    assert(typeof usersPage.onAdjustCredit === 'undefined' && typeof usersPage.onToggleStatus === 'undefined', role + ' 预约者页不应保留调分/停用处理函数')
+    assert(!capabilityCalls.some(function(call) { return call.url.indexOf('/student-ops/') === 0 }), role + ' 预约者页不应发起预约者管理写请求')
   })
-  assert(usersWxml.indexOf('canManageStudents') === -1, '宿生页不应渲染受canManageStudents 控制的按钮组')
-  assert(usersWxml.indexOf('onAdjustCredit') === -1 && usersWxml.indexOf('onToggleStatus') === -1, '宿生页不应残留调分/停用入口')
+  assert(usersWxml.indexOf('canManageStudents') === -1, '预约者页不应渲染受canManageStudents 控制的按钮组')
+  assert(usersWxml.indexOf('onAdjustCredit') === -1 && usersWxml.indexOf('onToggleStatus') === -1, '预约者页不应残留调分/停用入口')
 
   storage.userInfo.role = 'admin'
   capabilityCalls.length = 0
@@ -330,7 +330,7 @@ async function main() {
   assert(roomsPageReadOnly.data.canConfigureRooms === false, '移动端功能房页应为只读')
   assert(!capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/admin/rooms' }), '功能房页 onLoad 只校验权限，不应重复读取')
   roomsPageReadOnly.onShow.call(roomsPageReadOnly)
-  assert(capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/admin/rooms' }), '移动端功能房页应通过管理员范围接口读取房间列表')
+  assert(capabilityCalls.some(function(call) { return call.method === 'GET' && call.url === '/admin/rooms' }), '移动端功能房页应通过协助者范围接口读取房间列表')
   assert(capabilityCalls.filter(function(call) { return call.method === 'GET' && call.url === '/admin/rooms' }).length === 1, '功能房页首次 onLoad + onShow 只能读取一次')
   roomsPageReadOnly.onToggleStatus.call(roomsPageReadOnly, { currentTarget: { dataset: { id: 1, status: 'open' } } })
   assert(!capabilityCalls.some(function(call) { return call.url.indexOf('/admin/rooms/') === 0 }), '直接调用房间状态操作也不得发请求')
@@ -347,9 +347,9 @@ async function main() {
   feedbackPage.setData({ replyId: 1, replyContent: '处理完成' })
   feedbackPage.submitReply.call(feedbackPage)
   feedbackPage.onResolve.call(feedbackPage, { currentTarget: { dataset: { id: 1 } } })
-  assert(!capabilityCalls.some(function(call) { return call.url.indexOf('/feedback') === 0 }), '导生管理员直接进入或调用反馈处理均不得请求反馈接口')
-  assert(toastCalls.some(function(call) { return call.title === '请在电脑后台处理此项功能' }), '导生管理员直接进入反馈页应提示前往电脑后台')
-  assert(navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/admin-manage/admin-manage' }), '导生管理员直接进入反馈页应返回管理中心')
+  assert(!capabilityCalls.some(function(call) { return call.url.indexOf('/feedback') === 0 }), '预约协助者直接进入或调用反馈处理均不得请求反馈接口')
+  assert(toastCalls.some(function(call) { return call.title === '请在电脑后台处理此项功能' }), '预约协助者直接进入反馈页应提示前往电脑后台')
+  assert(navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/admin-manage/admin-manage' }), '预约协助者直接进入反馈页应返回管理中心')
 
   ;['counselor', 'super_admin'].forEach(function(role) {
     storage.userInfo.role = role
@@ -593,7 +593,7 @@ async function main() {
   storage.userInfo.role = 'student'
   staleCreditOnLogout[0].resolve([{ id: 905 }])
   await flushPromises()
-  assert(creditPage.data.violations.length === 0 && creditPage.data.blacklist.length === 0, '信用页旧请求完成时发现已退出管理员也应立即清空全部数据')
+  assert(creditPage.data.violations.length === 0 && creditPage.data.blacklist.length === 0, '信用页旧请求完成时发现已退出协助者也应立即清空全部数据')
 
   storage.userInfo.role = 'admin'
   const userReads = [deferred(), deferred()]
@@ -605,11 +605,11 @@ async function main() {
   let usersRacePage = loadPage('miniapp/pages/admin-users/admin-users.js')
   usersRacePage.loadData.call(usersRacePage)
   usersRacePage.loadData.call(usersRacePage)
-  userReads[1].resolve([{ id: 912, name: '最新宿生' }])
+  userReads[1].resolve([{ id: 912, name: '最新预约者' }])
   await flushPromises()
-  userReads[0].resolve([{ id: 911, name: '旧宿生' }])
+  userReads[0].resolve([{ id: 911, name: '旧预约者' }])
   await flushPromises()
-  assert(usersRacePage.data.list.length === 1 && usersRacePage.data.list[0].id === 912, '宿生页较旧读取不得覆盖最新结果')
+  assert(usersRacePage.data.list.length === 1 && usersRacePage.data.list[0].id === 912, '预约者页较旧读取不得覆盖最新结果')
   const staleUsersWhileLatestPending = [deferred(), deferred()]
   let staleUsersPendingIndex = 0
   request.get = function() { return staleUsersWhileLatestPending[staleUsersPendingIndex++].promise }
@@ -619,16 +619,16 @@ async function main() {
   storage.userInfo.role = 'student'
   staleUsersWhileLatestPending[0].resolve([{ id: 916 }])
   await flushPromises()
-  assert(usersRacePage.data.list.length === 0 && usersRacePage.data.filteredList.length === 0, '宿生页旧请求完成时发现已退出管理员也应立即清空列表')
+  assert(usersRacePage.data.list.length === 0 && usersRacePage.data.filteredList.length === 0, '预约者页旧请求完成时发现已退出协助者也应立即清空列表')
   storage.userInfo.role = 'admin'
   const staleUsers = deferred()
   request.get = function() { return staleUsers.promise }
   usersRacePage.setData({ list: [{ id: 913 }], filteredList: [{ id: 913 }] })
   usersRacePage.loadData.call(usersRacePage)
   storage.userInfo.role = 'student'
-  staleUsers.resolve([{ id: 914, name: '越权宿生' }])
+  staleUsers.resolve([{ id: 914, name: '越权预约者' }])
   await flushPromises()
-  assert(usersRacePage.data.list.length === 0 && usersRacePage.data.filteredList.length === 0, '退出管理员角色后完成的宿生请求不得回写且应清空列表')
+  assert(usersRacePage.data.list.length === 0 && usersRacePage.data.filteredList.length === 0, '退出协助者角色后完成的预约者请求不得回写且应清空列表')
 
   storage.userInfo.role = 'admin'
   const roomReads = [deferred(), deferred()]
@@ -654,7 +654,7 @@ async function main() {
   storage.userInfo.role = 'student'
   staleRoomsWhileLatestPending[0].resolve([{ id: 926 }])
   await flushPromises()
-  assert(roomsRacePage.data.list.length === 0, '房间页旧请求完成时发现已退出管理员也应立即清空列表')
+  assert(roomsRacePage.data.list.length === 0, '房间页旧请求完成时发现已退出协助者也应立即清空列表')
   storage.userInfo.role = 'admin'
   const staleRooms = deferred()
   request.get = function() { return staleRooms.promise }
@@ -663,7 +663,7 @@ async function main() {
   storage.userInfo.role = 'student'
   staleRooms.resolve([{ id: 924, name: '越权房间' }])
   await flushPromises()
-  assert(roomsRacePage.data.list.length === 0, '退出管理员角色后完成的房间请求不得回写且应清空列表')
+  assert(roomsRacePage.data.list.length === 0, '退出协助者角色后完成的房间请求不得回写且应清空列表')
 
   storage.userInfo.role = 'counselor'
   const feedbackReads = [deferred(), deferred()]
@@ -720,9 +720,9 @@ async function main() {
   pendingModalSuccess({ confirm: true })
   await flushPromises()
   assert(!capabilityCalls.some(function(call) { return call.url === '/credit/blacklist/941' }), '解除黑名单弹窗打开后角色降级不得提交')
-  assert(creditPage.data.violations.length === 0 && creditPage.data.blacklist.length === 0, '解除黑名单确认时退出管理员应清空全部信用数据')
+  assert(creditPage.data.violations.length === 0 && creditPage.data.blacklist.length === 0, '解除黑名单确认时退出协助者应清空全部信用数据')
   assert(toastCalls.some(function(call) { return call.title === '请在电脑后台处理此项功能' }), '解除黑名单确认时权限失效应提示')
-  assert(navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/login/login' }), '解除黑名单确认时退出管理员应返回登录页')
+  assert(navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/login/login' }), '解除黑名单确认时退出协助者应返回登录页')
 
   pendingModalSuccess = null
   storage.userInfo.role = 'counselor'
@@ -778,9 +778,9 @@ async function main() {
   posterPage.onLoad.call(posterPage)
   posterPage.onShow.call(posterPage)
   await flushPromises()
-  assert(!capabilityCalls.some(function(call) { return call.url.indexOf('/poster') === 0 }), '导生管理员进入海报审核页时任何生命周期都不得请求海报接口')
-  assert(toastCalls.length > 0, '导生管理员进入海报审核页应收到无权访问提示')
-  assert(navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/admin-manage/admin-manage' }), '导生管理员进入海报审核页应返回管理中心')
+  assert(!capabilityCalls.some(function(call) { return call.url.indexOf('/poster') === 0 }), '预约协助者进入海报审核页时任何生命周期都不得请求海报接口')
+  assert(toastCalls.length > 0, '预约协助者进入海报审核页应收到无权访问提示')
+  assert(navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/admin-manage/admin-manage' }), '预约协助者进入海报审核页应返回管理中心')
 
   var posterRoles = ['counselor', 'super_admin']
   for (var posterRoleIndex = 0; posterRoleIndex < posterRoles.length; posterRoleIndex++) {
@@ -1079,7 +1079,7 @@ async function main() {
   assert(homeWxml.indexOf("queueType === 'admin'") !== -1, '只有普通队列应显示快捷审批操作')
   assert(homeWxml.indexOf("item.status === 'pending'") !== -1, '普通队列也只能为 pending 卡片渲染快捷审批')
   assert(homeSource.indexOf('adminPolicy.canQuickApprove') !== -1, '快捷审批处理函数必须再次按角色和状态校验权限')
-  assert(homeWxml.indexOf('aria-label="切换到预约审核队列"') !== -1 && homeWxml.indexOf('aria-label="切换到辅导员审核队列"') !== -1, '审批队列切换应提供无障碍名称')
+  assert(homeWxml.indexOf('aria-label="切换到预约审核队列"') !== -1 && homeWxml.indexOf('aria-label="切换到重点预约复核队列"') !== -1, '审批队列切换应提供无障碍名称')
   assert(homeWxml.indexOf('aria-label="扫码签到"') !== -1 && homeWxml.indexOf('aria-label="查看预约详情"') !== -1, '扫码和查看操作应提供无障碍名称')
   assert(homeWxml.indexOf('aria-label="重新加载反馈统计"') !== -1 && /\.retry-button\s*\{[^}]*min-height:\s*(88rpx|var\(--btn-h-md\))/.test(homeWxss), '反馈重试应有无障碍名称且列表重试触控高度应不小于 88rpx')
   assert(homeWxml.indexOf('aria-label="通过预约"') !== -1 && homeWxml.indexOf('aria-label="拒绝预约"') !== -1, '快捷审批操作应提供无障碍名称')
@@ -1124,7 +1124,7 @@ async function main() {
   storage.userInfo.role = 'super_admin'
   homePage = loadPage('miniapp/pages/admin-home/admin-home.js')
   homePage.onLoad.call(homePage, {})
-  assert(homePage.data.queueType === 'counselor', '导生会会长团首页默认应是重点队列')
+  assert(homePage.data.queueType === 'counselor', '预约负责人首页默认应是重点队列')
 
   storage.userInfo.role = 'admin'
   homePage = loadPage('miniapp/pages/admin-home/admin-home.js')
@@ -1135,13 +1135,13 @@ async function main() {
   await flushPromises()
   let pendingCall = approvalCalls.find(function(call) { return call.method === 'GET' && call.url === '/audit/pending' })
   assert(pendingCall && pendingCall.params.type === 'admin' && pendingCall.params.page === 1 && pendingCall.params.pageSize === 10, '普通审核入口应请求 admin 队列的 /audit/pending')
-  assert(!approvalCalls.some(function(call) { return call.url === '/audit/pending' && call.params.type === 'counselor' }), '导生管理员不得请求 counselor 审核队列')
+  assert(!approvalCalls.some(function(call) { return call.url === '/audit/pending' && call.params.type === 'counselor' }), '预约协助者不得请求 counselor 审核队列')
   assert(approvalCalls.some(function(call) { return call.url === '/stats/dashboard' }), '首页统计应只读取统一仪表盘接口')
   assert(homePage.data.queueType === 'admin' && homePage.data.queueLabel === '预约审核', '普通审核入口应显示普通队列标签')
   assert(homePage.data.inUseCount === 7, '首页使用中数量应读取仪表盘真实 usingCount 字段')
   assert(homePage.data.pendingList.length === 1 && homePage.data.pendingList[0].id === 101, '审核列表应处理 list/total/page/pageSize 响应')
   assert(approvalCalls.filter(function(call) { return call.url === '/audit/pending' }).length === 1, '首页首次 onLoad + onShow 只能产生一轮列表请求')
-  assert(!approvalCalls.some(function(call) { return call.url === '/feedback' }), '导生管理员不应请求反馈管理数据')
+  assert(!approvalCalls.some(function(call) { return call.url === '/feedback' }), '预约协助者不应请求反馈管理数据')
 
   approvalCalls.length = 0
   homePage.onApprove.call(homePage, { currentTarget: { dataset: { id: 101 } } })
@@ -1186,21 +1186,21 @@ async function main() {
   await flushPromises()
   pendingCall = approvalCalls.find(function(call) { return call.method === 'GET' && call.url === '/audit/pending' })
   assert(pendingCall && pendingCall.params.type === 'counselor', '辅导员默认应请求 counselor 队列')
-  assert(homePage.data.canSwitchQueue && homePage.data.queueLabel === '辅导员审核', '辅导员应可切换队列并显示重点审核标签')
+  assert(homePage.data.canSwitchQueue && homePage.data.queueLabel === '重点预约复核', '辅导员应可切换队列并显示重点审核标签')
 
   approvalCalls.length = 0
   storage.userInfo.role = 'super_admin'
   homePage = loadPage('miniapp/pages/admin-home/admin-home.js')
-  assert(typeof homePage.onQueueChange === 'function', '导生会会长团首页应支持页内切换队列')
+  assert(typeof homePage.onQueueChange === 'function', '预约负责人首页应支持页内切换队列')
   homePage.onLoad.call(homePage, { queueType: 'admin' })
   homePage.onShow.call(homePage)
   await flushPromises()
   pendingCall = approvalCalls.find(function(call) { return call.method === 'GET' && call.url === '/audit/pending' })
-  assert(pendingCall && pendingCall.params.type === 'admin', '导生会会长团应消费明确的普通队列参数')
+  assert(pendingCall && pendingCall.params.type === 'admin', '预约负责人应消费明确的普通队列参数')
   approvalCalls.length = 0
   homePage.onQueueChange.call(homePage, { currentTarget: { dataset: { type: 'counselor' } } })
   await flushPromises()
-  assert(homePage.data.queueType === 'counselor', '导生会会长团应可在当前页切换到重点队列')
+  assert(homePage.data.queueType === 'counselor', '预约负责人应可在当前页切换到重点队列')
   assert(!navCalls.some(function(call) { return call.url && call.url.indexOf('/pages/admin-home/admin-home?') === 0 }), '队列切换不得重复导航当前首页')
   approvalCalls.length = 0
   homePage.onQueueChange.call(homePage, { currentTarget: { dataset: { type: 'counselor' } } })
@@ -1217,8 +1217,8 @@ async function main() {
   homePage.onShow.call(homePage)
   await flushPromises()
   pendingCall = approvalCalls.find(function(call) { return call.method === 'GET' && call.url === '/audit/pending' })
-  assert(pendingCall && pendingCall.params.type === 'counselor', '导生会会长团应消费明确的辅导员队列参数')
-  assert(homePage.data.queueType === 'counselor', '导生会会长团首页默认应是重点队列')
+  assert(pendingCall && pendingCall.params.type === 'counselor', '预约负责人应消费明确的辅导员队列参数')
+  assert(homePage.data.queueType === 'counselor', '预约负责人首页默认应是重点队列')
 
   const ordinaryQueueRead = deferred()
   const counselorQueueRead = deferred()
@@ -1351,9 +1351,9 @@ async function main() {
 
   request.get = approvalGet
   metricPage.onMetricTap.call(metricPage, { currentTarget: { dataset: { target: 'priority' } } })
-  assert(navCalls.length === 0, '导生管理员不得通过指标卡进入辅导员审核')
+  assert(navCalls.length === 0, '预约协助者不得通过指标卡进入重点预约复核')
   metricPage.onMetricTap.call(metricPage, { currentTarget: { dataset: { target: 'feedback' } } })
-  assert(navCalls.length === 0, '导生管理员不得通过指标卡进入反馈管理')
+  assert(navCalls.length === 0, '预约协助者不得通过指标卡进入反馈管理')
 
   storage.userInfo.role = 'super_admin'
   metricPage.onMetricTap.call(metricPage, { currentTarget: { dataset: { target: 'unknown' } } })
@@ -1436,7 +1436,7 @@ async function main() {
   assert(ordinaryPreset.call.params.status === 'pending' && ordinaryPreset.call.params.actionable === undefined && ordinaryPreset.call.params.date === undefined, '普通预约入口只应请求 pending 状态')
 
   var priorityPreset = await loadReservationPreset('counselor', 'priority')
-  assert(priorityPreset.page.data.filterPreset === 'priority' && priorityPreset.page.data.filterLabel === '辅导员审核', '辅导员重点入口应显示辅导员审核筛选')
+  assert(priorityPreset.page.data.filterPreset === 'priority' && priorityPreset.page.data.filterLabel === '重点预约复核', '辅导员重点入口应显示重点预约复核筛选')
   assert(priorityPreset.call.params.status === 'counselor_pending' && priorityPreset.call.params.actionable === undefined && priorityPreset.call.params.date === undefined, '辅导员重点入口只应请求 counselor_pending 状态')
 
   var actionablePreset = await loadReservationPreset('super_admin', 'actionable')
@@ -1464,11 +1464,11 @@ async function main() {
   assert(unknownPreset.call.params.status === undefined && unknownPreset.call.params.actionable === undefined && unknownPreset.call.params.date === undefined, '未知预约筛选不得透传任何筛选参数')
 
   var deniedPriorityPreset = await loadReservationPreset('admin', 'priority')
-  assert(deniedPriorityPreset.page.data.filterPreset === 'ordinary' && deniedPriorityPreset.page.data.filterLabel === '预约审核', '导生管理员打开辅导员审核时应降级为预约审核')
-  assert(deniedPriorityPreset.call.params.status === 'pending' && deniedPriorityPreset.call.params.actionable === undefined && deniedPriorityPreset.call.params.date === undefined, '导生管理员不得请求辅导员审核数据')
+  assert(deniedPriorityPreset.page.data.filterPreset === 'ordinary' && deniedPriorityPreset.page.data.filterLabel === '预约审核', '预约协助者打开重点预约复核时应降级为预约审核')
+  assert(deniedPriorityPreset.call.params.status === 'pending' && deniedPriorityPreset.call.params.actionable === undefined && deniedPriorityPreset.call.params.date === undefined, '预约协助者不得请求重点预约复核数据')
 
   var cachedPriorityPreset = await loadReservationPreset('counselor', 'priority', 'admin')
-  assert(cachedPriorityPreset.page.data.filterPreset === 'ordinary' && cachedPriorityPreset.page.data.filterLabel === '预约审核', '页面缓存期间角色降级后不得沿用辅导员审核筛选')
+  assert(cachedPriorityPreset.page.data.filterPreset === 'ordinary' && cachedPriorityPreset.page.data.filterLabel === '预约审核', '页面缓存期间角色降级后不得沿用重点预约复核筛选')
   assert(cachedPriorityPreset.call.params.status === 'pending' && cachedPriorityPreset.call.params.actionable === undefined && cachedPriorityPreset.call.params.date === undefined, '角色降级后的请求必须改为预约审核')
 
   var accountContextFirstRead = deferred()
@@ -1560,10 +1560,10 @@ async function main() {
   const reservationWxml = fs.readFileSync(path.join(root, 'miniapp/pages/admin-reservation/admin-reservation.wxml'), 'utf8')
   assert(!Object.prototype.hasOwnProperty.call(reservationPage.data, 'queueType') && !Object.prototype.hasOwnProperty.call(reservationPage.data, 'queueLabel'), '全部预约页不应保留审核队列状态')
   assert(reservationWxml.indexOf('全部预约') !== -1, '全部预约页标题应明确说明展示全部预约')
-  assert(reservationWxml.indexOf('queueLabel') === -1 && reservationWxml.indexOf('预约审核') === -1 && reservationWxml.indexOf('辅导员审核') === -1, '全部预约页不应显示审核队列标签')
+  assert(reservationWxml.indexOf('queueLabel') === -1 && reservationWxml.indexOf('预约审核') === -1 && reservationWxml.indexOf('重点预约复核') === -1, '全部预约页不应显示审核队列标签')
   assert(approvalCalls.some(function(call) { return call.method === 'GET' && call.url === '/reservation' }), '全部预约页仍应读取 /reservation')
   assert(approvalCalls.filter(function(call) { return call.url === '/reservation' }).length === 1, '全部预约页首次 onLoad + onShow 只能产生一轮列表请求')
-  assert(reservationPage.data.list[0].canQuickAudit === true && reservationPage.data.list[1].canQuickAudit === false, '导生管理员只能快捷操作 pending 状态')
+  assert(reservationPage.data.list[0].canQuickAudit === true && reservationPage.data.list[1].canQuickAudit === false, '预约协助者只能快捷操作 pending 状态')
   modalResponse = { confirm: true, content: '材料不全' }
   approvalCalls.length = 0
   reservationPage.onReject.call(reservationPage, { currentTarget: { dataset: { id: 101 } } })
@@ -1639,7 +1639,7 @@ async function main() {
   storage.userInfo.role = 'admin'
   pendingModalSuccess({ confirm: true, content: '' })
   await flushPromises()
-  assert(!modalStateCalls.some(function(call) { return call.method === 'POST' }), '批准弹窗打开期间管理员角色变化后不得提交旧操作')
+  assert(!modalStateCalls.some(function(call) { return call.method === 'POST' }), '批准弹窗打开期间协助者角色变化后不得提交旧操作')
   assert(modalRolePage.data.queueType === 'admin' && !modalRolePage.data.canSwitchQueue, '角色变化后首页应恢复当前角色授权队列')
 
   modalStateCalls.length = 0
@@ -1652,7 +1652,7 @@ async function main() {
   storage.userInfo.role = 'student'
   pendingModalSuccess({ confirm: true, content: '' })
   await flushPromises()
-  assert(!modalStateCalls.some(function(call) { return call.method === 'POST' }), '批准弹窗打开期间退出管理员角色后不得提交审批')
+  assert(!modalStateCalls.some(function(call) { return call.method === 'POST' }), '批准弹窗打开期间退出协助者角色后不得提交审批')
 
   modalStateCalls.length = 0
   storage.userInfo.role = 'admin'
@@ -1882,7 +1882,7 @@ async function main() {
   assert(!counselorReservationPage.data.list.find(function(item) { return item.status === 'counselor_pending' }).canQuickAudit, '重点预约只能进入详情页审核')
   navCalls.length = 0
   counselorReservationPage.onViewDetail.call(counselorReservationPage, { currentTarget: { dataset: { id: 102 } } })
-  assert(navCalls[0] && navCalls[0].url === '/pages/admin-reservation-detail/admin-reservation-detail?id=102', '全部预约详情应统一进入管理员预约详情页')
+  assert(navCalls[0] && navCalls[0].url === '/pages/admin-reservation-detail/admin-reservation-detail?id=102', '全部预约详情应统一进入协助者预约详情页')
 
   const detailCalls = []
   var detailFixture = {
@@ -1902,27 +1902,27 @@ async function main() {
 
   storage.userInfo.role = 'admin'
   var detailPage = loadPage('miniapp/pages/admin-reservation-detail/admin-reservation-detail.js')
-  assert(detailPage.data.reservation === null && detailPage.data.pageStatus === 'loading', '管理员详情初始不得构造备用预约')
-  assert(detailPage.data.errorMessage === '' && !detailPage.data.canApprove && !detailPage.data.canReject && !detailPage.data.processing, '管理员详情初始操作状态应安全关闭')
+  assert(detailPage.data.reservation === null && detailPage.data.pageStatus === 'loading', '协助者详情初始不得构造备用预约')
+  assert(detailPage.data.errorMessage === '' && !detailPage.data.canApprove && !detailPage.data.canReject && !detailPage.data.processing, '协助者详情初始操作状态应安全关闭')
   detailPage.onLoad.call(detailPage, { id: 501 })
   await flushPromises()
-  assert(detailCalls[0] && detailCalls[0].url === '/reservation/501' && detailCalls[0].options.silent === true, '管理员详情应静默读取指定预约')
+  assert(detailCalls[0] && detailCalls[0].url === '/reservation/501' && detailCalls[0].options.silent === true, '协助者详情应静默读取指定预约')
   assert(detailPage.data.pageStatus === 'ready' && detailPage.data.reservation.credit_score === 88 && detailPage.data.reservation.user_status === 'active', '详情转换后必须保留信用分和账号状态')
   assert(detailPage.data.reservation.createdAt === '2026-07-18 10:30:00' && detailPage.data.reservation.rejectReason === '材料不完整', '详情转换后必须统一提交时间和拒绝原因字段')
-  assert(detailPage.data.canApprove && detailPage.data.canReject, '导生管理员可审核预约审核预约')
+  assert(detailPage.data.canApprove && detailPage.data.canReject, '预约协助者可审核预约审核预约')
 
   detailFixture.status = 'counselor_pending'
   await detailPage.loadDetail.call(detailPage)
-  assert(!detailPage.data.canApprove && !detailPage.data.canReject, '导生管理员可看重点预约但不可审批')
+  assert(!detailPage.data.canApprove && !detailPage.data.canReject, '预约协助者可看重点预约但不可审批')
   storage.userInfo.role = 'counselor'
   await detailPage.loadDetail.call(detailPage)
   assert(detailPage.data.canApprove && detailPage.data.canReject, '辅导员可审核重点预约')
   storage.userInfo.role = 'super_admin'
   await detailPage.loadDetail.call(detailPage)
-  assert(detailPage.data.canApprove && detailPage.data.canReject, '导生会会长团可审核重点预约')
+  assert(detailPage.data.canApprove && detailPage.data.canReject, '预约负责人可审核重点预约')
   detailFixture.status = 'pending'
   await detailPage.loadDetail.call(detailPage)
-  assert(detailPage.data.canApprove && detailPage.data.canReject, '导生会会长团可审核普通预约')
+  assert(detailPage.data.canApprove && detailPage.data.canReject, '预约负责人可审核普通预约')
   detailFixture.status = 'approved'
   await detailPage.loadDetail.call(detailPage)
   assert(!detailPage.data.canApprove && !detailPage.data.canReject, '终态预约不得显示审批操作')
@@ -1933,8 +1933,8 @@ async function main() {
   navCalls.length = 0
   var deniedDetailPage = loadPage('miniapp/pages/admin-reservation-detail/admin-reservation-detail.js')
   deniedDetailPage.onLoad.call(deniedDetailPage, { id: 501 })
-  assert(!detailCalls.some(function(call) { return call.method === 'GET' }), '学生直接进入管理员详情页不得请求预约详情')
-  assert(toastCalls.length === 1 && navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/login/login' }), '无管理员权限时应清楚提示并返回登录页')
+  assert(!detailCalls.some(function(call) { return call.method === 'GET' }), '学生直接进入协助者详情页不得请求预约详情')
+  assert(toastCalls.length === 1 && navCalls.some(function(call) { return call.type === 'reLaunch' && call.url === '/pages/login/login' }), '无协助者权限时应清楚提示并返回登录页')
 
   storage.userInfo.role = 'admin'
   request.get = function() { return Promise.reject(new Error('详情暂不可用')) }
@@ -2045,10 +2045,10 @@ async function main() {
   const detailSource = fs.readFileSync(path.join(root, 'miniapp/pages/admin-reservation-detail/admin-reservation-detail.js'), 'utf8')
   const detailWxml = fs.readFileSync(path.join(root, 'miniapp/pages/admin-reservation-detail/admin-reservation-detail.wxml'), 'utf8')
   const detailWxss = fs.readFileSync(path.join(root, 'miniapp/pages/admin-reservation-detail/admin-reservation-detail.wxss'), 'utf8')
-  assert(detailSource.indexOf('approvalPresenter.toCard') !== -1 && detailSource.indexOf('adminPolicy.can') !== -1, '管理员详情应复用审批展示转换并按能力判断操作')
-  assert(detailWxml.indexOf('重新加载') !== -1 && detailWxml.indexOf('辅导员审核说明') !== -1 && detailWxml.indexOf('预约审核说明') !== -1, '管理员详情应包含错误重试和两类审批说明')
-  assert(detailWxml.indexOf('提交时间') !== -1 && detailWxml.indexOf('reservation.createdAt') !== -1, '管理员详情应展示预约提交时间')
-  assert(detailWxml.indexOf('拒绝原因') !== -1 && detailWxml.indexOf('reservation.rejectReason') !== -1, '管理员详情在有拒绝原因时应展示原因')
+  assert(detailSource.indexOf('approvalPresenter.toCard') !== -1 && detailSource.indexOf('adminPolicy.can') !== -1, '协助者详情应复用审批展示转换并按能力判断操作')
+  assert(detailWxml.indexOf('重新加载') !== -1 && detailWxml.indexOf('重点预约复核说明') !== -1 && detailWxml.indexOf('预约审核说明') !== -1, '协助者详情应包含错误重试和两类审批说明')
+  assert(detailWxml.indexOf('提交时间') !== -1 && detailWxml.indexOf('reservation.createdAt') !== -1, '协助者详情应展示预约提交时间')
+  assert(detailWxml.indexOf('拒绝原因') !== -1 && detailWxml.indexOf('reservation.rejectReason') !== -1, '协助者详情在有拒绝原因时应展示原因')
   assert(detailWxml.indexOf('aria-label="通过预约"') !== -1 && detailWxml.indexOf('aria-label="拒绝预约"') !== -1, '详情审批关键操作应有无障碍名称')
   assert(detailWxml.indexOf('ui-btn ui-btn-lg') !== -1, '详情审批操作应使用统一大号按钮 ui-btn-lg')
   assert(detailWxml.indexOf('is-disabled') !== -1 && detailWxss.indexOf('.action-button[disabled]') === -1, '详情审批禁用态应改用 .is-disabled 类而非属性选择器')
@@ -2072,7 +2072,7 @@ async function main() {
   statsPage.onLoad.call(statsPage)
   await flushPromises()
   assert(statsPage.data.pageStatus === 'ready', '统计页合法零值和缺省结构应正常进入就绪状态')
-  assert(statsPage.data.showCounselorPending === false && statsPage.data.dashboard.activeRoomCount === 0, '导生管理员应隐藏辅导员审核并保留合法零值')
+  assert(statsPage.data.showCounselorPending === false && statsPage.data.dashboard.activeRoomCount === 0, '预约协助者应隐藏重点预约复核并保留合法零值')
   assert(statsPage.data.noshow.totalNoshow === 0 && Array.isArray(statsPage.data.noshow.topNoshowUsers), '统计页应归一化缺失的爽约结构')
   assert(Array.isArray(statsPage.data.creditDistribution) && statsPage.data.creditDistribution[0].levelLabel === '未知', '未知信用等级不得误显示为封禁')
 
@@ -2080,7 +2080,7 @@ async function main() {
   statsPage = loadPage('miniapp/pages/admin-stats/admin-stats.js')
   statsPage.onLoad.call(statsPage)
   await flushPromises()
-  assert(statsPage.data.showCounselorPending === true && statsPage.data.dashboard.counselorPendingCount === 9, '辅导员应显示辅导员审核')
+  assert(statsPage.data.showCounselorPending === true && statsPage.data.dashboard.counselorPendingCount === 9, '辅导员应显示重点预约复核')
 
   var statsShouldFail = true
   request.get = function(url) {
@@ -2179,7 +2179,7 @@ async function main() {
   manageBadgePage.onShow.call(manageBadgePage)
   await flushPromises()
   assert(findManageItem(manageBadgePage, 'pending').badge === 4, '预约审核应显示预约审核数量')
-  assert(findManageItem(manageBadgePage, 'counselorPending').badge === 7, '辅导员审核应显示辅导员辅导员审核数量')
+  assert(findManageItem(manageBadgePage, 'counselorPending').badge === 7, '重点预约复核应显示辅导员重点预约复核数量')
 
   request.get = function() { return Promise.reject(new Error('network unavailable')) }
   manageBadgePage = loadPage('miniapp/pages/admin-manage/admin-manage.js')
@@ -2236,8 +2236,8 @@ async function main() {
   const manageSource = fs.readFileSync(path.join(root, 'miniapp/pages/admin-manage/admin-manage.js'), 'utf8')
   const manageWxml = fs.readFileSync(path.join(root, 'miniapp/pages/admin-manage/admin-manage.wxml'), 'utf8')
   const manageWxss = fs.readFileSync(path.join(root, 'miniapp/pages/admin-manage/admin-manage.wxss'), 'utf8')
-  assert(manageSource.indexOf("name: '预约审核'") !== -1 && manageSource.indexOf('共享空间等预约申请') !== -1, '普通审核入口应使用管理员能理解的名称和范围说明')
-  assert(manageSource.indexOf("name: '辅导员审核'") !== -1 && manageSource.indexOf('处理需辅导员把关的特殊空间预约') !== -1, '重点审核入口应准确说明需辅导员把关的特殊空间预约')
+  assert(manageSource.indexOf("name: '预约审核'") !== -1 && manageSource.indexOf('共享空间等预约申请') !== -1, '普通审核入口应使用协助者能理解的名称和范围说明')
+  assert(manageSource.indexOf("name: '重点预约复核'") !== -1 && manageSource.indexOf('处理需专项审核人把关的特殊空间预约') !== -1, '重点审核入口应准确说明特殊空间预约')
   assert(manageWxml.indexOf('entry.badge') !== -1, '管理页审核入口应能展示待办徽标')
   assert(/padding:[^;]*calc\(180rpx \+ env\(safe-area-inset-bottom\)\)/.test(manageWxss), '管理页底部应为固定导航和安全区留足空间')
   assert(manageWxss.indexOf('#667085') !== -1, '管理页说明文字颜色不应过浅')
@@ -2251,30 +2251,30 @@ async function main() {
     pendingRedirectOptions = options
     navCalls.push({ type: 'redirectTo', url: options.url })
   }
-  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items[1] } } })
-  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items[2] } } })
-  assert(navCalls.length === 1 && navCalls[0].url === '/pages/admin-manage/admin-manage', '管理员底栏快速连续点击只应发起一次切页')
+  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items.find(item => item.key === 'manage') } } })
+  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items.find(item => item.key === 'profile') } } })
+  assert(navCalls.length === 1 && navCalls[0].url === '/pages/admin-manage/admin-manage', '协助者底栏快速连续点击只应发起一次切页')
   pendingRedirectOptions.fail({ errMsg: 'redirectTo:fail' })
-  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items[2] } } })
-  assert(navCalls.length === 2 && navCalls[1].url === '/pages/admin-profile/admin-profile', '管理员底栏切页失败后应释放点击锁')
+  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items.find(item => item.key === 'profile') } } })
+  assert(navCalls.length === 2 && navCalls[1].url === '/pages/admin-profile/admin-profile', '协助者底栏切页失败后应释放点击锁')
   pendingRedirectOptions.complete()
-  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items[1] } } })
-  assert(navCalls.length === 3, '管理员底栏切页完成后应释放点击锁')
-  assert(!navCalls.some(function(call) { return call.type === 'reLaunch' }), '管理员底栏切页不得使用 reLaunch')
+  navComponent.onTap.call(navComponent, { currentTarget: { dataset: { item: navComponent.data.items.find(item => item.key === 'manage') } } })
+  assert(navCalls.length === 3, '协助者底栏切页完成后应释放点击锁')
+  assert(!navCalls.some(function(call) { return call.type === 'reLaunch' }), '协助者底栏切页不得使用 reLaunch')
   wx.redirectTo = originalRedirectTo
   const navSource = fs.readFileSync(path.join(root, 'miniapp/components/admin-nav/admin-nav.js'), 'utf8')
   const navWxml = fs.readFileSync(path.join(root, 'miniapp/components/admin-nav/admin-nav.wxml'), 'utf8')
-  assert(navSource.indexOf("iconPath: '/images/") !== -1 && navSource.indexOf('selectedIconPath') !== -1, '管理员底栏三项应配置真实普通和选中图标')
-  assert(navWxml.indexOf('<image') !== -1 && navWxml.indexOf('mode="aspectFit"') !== -1, '管理员底栏应使用等比图片图标')
+  assert(navSource.indexOf("iconPath: '/images/") !== -1 && navSource.indexOf('selectedIconPath') !== -1, '协助者底栏三项应配置真实普通和选中图标')
+  assert(navWxml.indexOf('<image') !== -1 && navWxml.indexOf('mode="aspectFit"') !== -1, '协助者底栏应使用等比图片图标')
   navComponent.data.items.forEach(function(item) {
     ;[item.iconPath, item.selectedIconPath].forEach(function(iconPath) {
-      assert(iconPath && fs.existsSync(path.join(root, 'miniapp', iconPath.replace(/^\//, ''))), '管理员底栏图标文件必须真实存在: ' + iconPath)
+      assert(iconPath && fs.existsSync(path.join(root, 'miniapp', iconPath.replace(/^\//, ''))), '协助者底栏图标文件必须真实存在: ' + iconPath)
     })
   })
 
   const customTabSource = fs.readFileSync(path.join(root, 'miniapp/custom-tab-bar/index.js'), 'utf8')
-  assert(customTabSource.indexOf('adminList') === -1 && customTabSource.indexOf('auth.isAdmin') === -1, '自定义学生底栏应删除未使用的管理员分支')
-  assert(customTabSource.indexOf('studentList') !== -1 && customTabSource.indexOf('wx.switchTab') !== -1, '删除管理员分支后学生底栏逻辑必须保留')
+  assert(customTabSource.indexOf('adminList') === -1 && customTabSource.indexOf('auth.isAdmin') === -1, '自定义学生底栏应删除未使用的协助者分支')
+  assert(customTabSource.indexOf('studentList') !== -1 && customTabSource.indexOf('wx.switchTab') !== -1, '删除协助者分支后学生底栏逻辑必须保留')
   const studentTab = loadComponent('miniapp/custom-tab-bar/index.js')
   studentTab.switchTabList.call(studentTab)
   assert(studentTab.data.list.length === 4 && studentTab.data.list[1].pagePath === '/pages/my-reservations/my-reservations', '学生底栏应继续装载四个原有入口')
@@ -2284,7 +2284,7 @@ async function main() {
 
   const profileWxml = fs.readFileSync(path.join(root, 'miniapp/pages/admin-profile/admin-profile.wxml'), 'utf8')
   const profileWxss = fs.readFileSync(path.join(root, 'miniapp/pages/admin-profile/admin-profile.wxss'), 'utf8')
-  assert(profileWxml.indexOf('账号与设置') !== -1, '管理员个人页标题应为账号与设置')
+  assert(profileWxml.indexOf('账号与设置') !== -1, '协助者个人页标题应为账号与设置')
   assert(/padding:[^;]*calc\(180rpx \+ env\(safe-area-inset-bottom\)\)/.test(profileWxss), '账号与设置页底部应为固定导航和安全区留足空间')
   assert(profileWxss.indexOf('#667085') !== -1, '账号与设置页说明文字颜色不应过浅')
 
@@ -2292,32 +2292,32 @@ async function main() {
     storage.userInfo.role = role
     var roleProfilePage = loadPage('miniapp/pages/admin-profile/admin-profile.js')
     roleProfilePage.onLoad.call(roleProfilePage)
-    var networkItem = roleProfilePage.data.menuList.find(function(item) { return item.key === 'network' })
+    var notifyItem = roleProfilePage.data.menuList.find(function(item) { return item.key === 'notify' })
     var passwordItem = roleProfilePage.data.menuList.find(function(item) { return item.key === 'password' })
-    assert(networkItem.name === '连接检查' && networkItem.desc === '检查当前是否能正常连接预约服务', '三类管理员均应看到面向使用者的连接检查说明')
+    assert(notifyItem.name === '消息提醒' && notifyItem.desc.indexOf('待办') !== -1, '三类协助者均应看到消息提醒说明')
     if (role === 'super_admin') {
-      assert(passwordItem.desc.indexOf('电脑后台') !== -1, '导生会会长团账号安全说明应指向电脑后台管理')
+      assert(passwordItem.desc.indexOf('电脑后台') !== -1, '预约负责人账号安全说明应指向电脑后台管理')
     } else {
-      assert(passwordItem.desc.indexOf('导生会会长团') !== -1, role + ' 账号安全说明应提示联系导生会会长团')
+      assert(passwordItem.desc.indexOf('预约负责人') !== -1, role + ' 账号安全说明应提示联系预约负责人')
     }
   })
   const profilePage = loadPage('miniapp/pages/admin-profile/admin-profile.js')
   const profileKeys = (profilePage.data.menuList || []).map(function(item) { return item.key })
   ;['reservation', 'rooms', 'users', 'feedback', 'announcement', 'stats'].forEach(function(key) {
-    assert(profileKeys.indexOf(key) === -1, '管理员我的页不应重复放置业务管理入口：' + key)
+    assert(profileKeys.indexOf(key) === -1, '协助者我的页不应重复放置业务管理入口：' + key)
   })
-  ;['account', 'network', 'password', 'logout'].forEach(function(key) {
-    assert(profileKeys.indexOf(key) !== -1, '管理员我的页应保留个人/系统入口：' + key)
+  ;['account', 'notify', 'password', 'logout'].forEach(function(key) {
+    assert(profileKeys.indexOf(key) !== -1, '协助者我的页应保留个人/系统入口：' + key)
   })
 
   const appJson = require('../miniapp/app.json')
-  assert(appJson.pages.indexOf('pages/admin-stats/admin-stats') !== -1, 'app.json 应注册管理员数据统计页')
-  assert(appJson.pages.indexOf('pages/admin-credit/admin-credit') !== -1, 'app.json 应注册管理员信用管理页')
+  assert(appJson.pages.indexOf('pages/admin-stats/admin-stats') !== -1, 'app.json 应注册协助者数据统计页')
+  assert(appJson.pages.indexOf('pages/admin-credit/admin-credit') !== -1, 'app.json 应注册协助者信用管理页')
 
   console.log('admin-miniapp-regression-check passed')
 }
 
 main().catch(function(err) {
-  console.error(err.message)
+  console.error(err.stack || err.message)
   process.exitCode = 1
 })

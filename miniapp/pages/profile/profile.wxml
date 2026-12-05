@@ -1,4 +1,4 @@
-<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
+<view class="container {{reducedMotion ? 'motion-reduced' : ''}} motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
   <view class="profile-header">
     <view class="profile-avatar-wrap avatar-choose-button" bindtap="onAvatarTap">
       <image class="profile-avatar-img" src="{{avatarUrl}}" mode="aspectFill" binderror="onAvatarLoadError" wx:if="{{!avatarLoadError}}" />
@@ -41,4 +41,5 @@
       <view class="icon icon-chevron menu-arrow-icon"></view>
     </view>
   </view>
+  <view class="card"><text>减少动画（低性能手机默认开启）</text><switch checked="{{reducedMotion}}" bindchange="onMotionChange" aria-label="减少动画" /></view>
 </view>

@@ -2,15 +2,15 @@
  * 角色模型：全端角色语义的单一事实来源。
  * 纯 ES5，不依赖 auth.js，避免与 auth.js 形成循环依赖。
  * 层级（tier）语义：
- *   guide   —— 导生会层级（super_admin / admin / counselor），工作台在 admin-home
- *   dorm    —— 宿管层级（dorm_manager），工作台在 verification
+ *   guide   —— 协作组层级（super_admin / admin / counselor），工作台在 admin-home
+ *   dorm    —— 现场协助者层级（dorm_manager），工作台在 verification
  *   student —— 学生
  */
 var ROLE_META = {
-  super_admin: { label: '导生会会长团', tier: 'guide' },
-  admin: { label: '导生管理员', tier: 'guide' },
-  counselor: { label: '书院辅导员', tier: 'guide' },
-  dorm_manager: { label: '宿管', tier: 'dorm' },
+  super_admin: { label: '预约负责人', tier: 'guide' },
+  admin: { label: '预约协助者', tier: 'guide' },
+  counselor: { label: '专项审核人', tier: 'guide' },
+  dorm_manager: { label: '现场协助者', tier: 'dorm' },
   student: { label: '学生', tier: 'student' }
 }
 

@@ -1,6 +1,6 @@
 <view class="container motion-page motion-form">
-  <view class="create-form" wx:if="{{mode === 'create'}}">
-    <text wx:if="{{room.bookingPolicy.message}}">{{room.bookingPolicy.message}}</text>
+  <view class="create-form" wx:if="{{mode === 'create' && !loading && !loadError}}">
+    <text wx:if="{{groupBlockedReason || room.bookingPolicy.message}}">{{groupBlockedReason || room.bookingPolicy.message}}</text>
     <view class="form-card">
       <view class="form-section-title">发起组团</view>
 
@@ -35,21 +35,33 @@
         <input class="form-input" placeholder="至少2人" type="number" value="{{form.maxMembers}}" bindinput="onMaxMembersChange" />
       </view>
 
+      <view class="participant-note">本人：{{viewer.name || viewer.real_name || viewer.realName}} · {{viewer.student_no || viewer.studentId || viewer.student_id}}（固定）</view>
+      <view wx:if="{{isStudyGroup}}" class="form-item">
+        <text>本人座位</text><picker range="{{availableSeats}}" range-key="label" data-index="-1" bindchange="onSeatChange" disabled="{{seatsLoading}}"><text>{{creatorSeatLabel || '请选择座位'}}</text></picker>
+        <text wx:if="{{seatsLoading}}">正在加载座位…</text><text wx:if="{{seatsError}}" bindtap="refreshSeats">{{seatsError}}</text>
+      </view>
+      <view class="participant-card" wx:for="{{participants}}" wx:key="index">
+        <text class="members-title">其他参与人 {{index + 1}}</text>
+        <input class="participant-input" placeholder="学号（必填）" value="{{item.studentId}}" data-index="{{index}}" data-field="studentId" bindinput="onParticipantInput" />
+        <picker wx:if="{{isStudyGroup}}" range="{{availableSeats}}" range-key="label" data-index="{{index}}" bindchange="onSeatChange" disabled="{{seatsLoading}}"><text>{{item.seatLabel || '请选择座位'}}</text></picker>
+        <input class="participant-input" placeholder="姓名（必填）" value="{{item.name}}" data-index="{{index}}" data-field="name" bindinput="onParticipantInput" />
+      </view>
       <view class="form-item-vertical">
         <text class="form-label">描述</text>
         <textarea class="form-textarea" placeholder="请输入组团描述" value="{{form.description}}" bindinput="onDescriptionInput" maxlength="200" />
       </view>
     </view>
 
-    <text>创建时按实际参与人数预留名额；可邀请成员登记，无需先加入。</text>
-    <view wx:if="{{room && !room.bookingBlocked}}" class="submit-btn btn-primary" bindtap="onCreateGroup">创建组团</view>
+    <text>邀请后预留时段，所有人接受后成团。确认期{{confirmationMinutes}}分钟且不晚于开始时间，任意一人拒绝或超时将失败并释放时段。</text>
+    <text wx:if="{{submitError}}" class="participant-note">{{submitError}}</text>
+    <button wx:if="{{room && !room.bookingBlocked && !groupBlockedReason}}" class="submit-btn btn-primary" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onCreateGroup">{{submitting ? '正在发送邀请…' : '创建并邀请'}}</button>
   </view>
 
   <view class="group-detail" wx:if="{{mode === 'detail' || mode === 'join'}}">
     <view class="group-card" wx:if="{{group}}">
       <view class="group-header">
         <text class="group-title">{{group.title}}</text>
-        <text class="group-status">{{group.status === 'open' ? '招募中' : '已满'}}</text>
+        <text class="group-status">{{group.statusText}}</text>
       </view>
 
       <view class="group-info">
@@ -59,7 +71,7 @@
         </view>
         <view class="group-info-row">
           <text class="info-label">时间</text>
-          <text class="info-value">{{group.startHour || group.start_hour}} - {{group.endHour || group.end_hour}}</text>
+          <text class="info-value">{{group.startHour || group.startTime || group.start_hour}} - {{group.endHour || group.endTime || group.end_hour}}</text>
         </view>
         <view class="group-info-row">
           <text class="info-label">实际参与人数</text>
@@ -71,24 +83,35 @@
         </view>
       </view>
 
+      <view class="participant-note" wx:if="{{group.deadlineText}}">确认截止：{{group.deadlineText}}</view>
+      <view class="participant-note" wx:if="{{group.failureReason || group.failure_reason}}">原因：{{group.failureReason || group.failure_reason}}</view>
+      <view class="participant-note" wx:if="{{group.status === 'failed' || group.status === 'expired'}}">组团失败，时段已释放。可重新选择人员和时段发起。</view>
       <view class="members-section">
         <text class="members-title">已登记成员（{{members.length}}人）</text>
         <view class="member-item" wx:for="{{members}}" wx:key="id">
           <image class="member-avatar" src="{{item.avatarUrl || item.avatar_url || '/images/default-avatar.png'}}" mode="aspectFill"></image>
-          <text class="member-name">{{item.name}}</text>
+          <text class="member-name">{{item.name}} {{item.studentId}} {{item.seatNumber ? '座位 ' + item.seatNumber : ''}}</text><text class="member-tag">{{item.statusText}}</text><text wx:if="{{item.reason}}">{{item.reason}}</text>
           <text class="member-tag" wx:if="{{item.isCreator || item.is_creator}}">发起人</text>
         </view>
       </view>
     </view>
 
-    <view class="group-actions">
-      <view class="action-btn btn-primary" wx:if="{{mode === 'join' && group && group.status === 'open'}}" bindtap="onJoinGroup">加入组团</view>
-      <button class="action-btn btn-outline share-btn" wx:if="{{mode === 'detail'}}" open-type="share">邀请成员</button>
-      <view class="action-btn btn-danger" wx:if="{{mode === 'detail' && group && !group.isCreator}}" bindtap="onLeaveGroup">退出组团</view>
+    <view class="group-actions" wx:if="{{group && !loading && !loadError}}">
+      <view wx:if="{{canRespond}}">
+        <button class="action-btn btn-primary" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onAcceptInvitation">接受邀请</button>
+        <textarea class="form-textarea" placeholder="拒绝原因（拒绝时必填）" value="{{declineReason}}" bindinput="onDeclineReasonInput" maxlength="200" />
+        <button class="action-btn btn-danger" disabled="{{submitting}}" bindtap="onDeclineInvitation">拒绝邀请</button>
+      </view>
+      <view wx:if="{{canCheckin}}" class="action-btn btn-primary" bindtap="onCheckin">现场拍照签到（任一确认成员）</view>
+      <view wx:if="{{canCheckin}}" class="action-btn btn-outline" bindtap="onQrcode">查看签到二维码</view>
+      <view class="action-btn btn-primary" wx:if="{{mode === 'join' && group && !group.isInvitation && group.status === 'open'}}" bindtap="onJoinGroup">加入组团</view>
+      <button class="action-btn btn-outline share-btn" wx:if="{{mode === 'detail' && !group.isInvitation}}" open-type="share">邀请成员</button>
+      <view class="action-btn btn-danger" wx:if="{{mode === 'detail' && group && !group.isInvitation && !group.isCreator}}" bindtap="onLeaveGroup">退出组团</view>
       <view class="action-btn btn-danger" wx:if="{{mode === 'detail' && group && group.isCreator}}" bindtap="onDissolveGroup">解散组团</view>
     </view>
   </view>
 
+  <view wx:if="{{loadError}}" class="loading-state" bindtap="onRetry">{{loadError}} · 点击重试</view>
   <view class="loading-state" wx:if="{{loading}}">
     <text class="loading-text">加载中...</text>
   </view>

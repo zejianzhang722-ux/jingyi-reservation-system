@@ -70,8 +70,9 @@ function getCreditColorValue(score) {
 
 function getStatusText(status) {
   var map = {
+    invitation_pending: '待成员确认',
     pending: '待审核',
-    counselor_pending: '待辅导员审核',
+    counselor_pending: '待辅导员审批',
     approved: '已通过',
     rejected: '已拒绝',
     checked_in: '使用中',
@@ -95,14 +96,14 @@ function canCancel(reservation) {
   return !!reservation && ['pending', 'approved', 'counselor_pending'].indexOf(reservation.status) >= 0
 }
 
-function canCheckIn(reservation) {
-  if (reservation.status !== 'approved') return false
-  var now = new Date()
+function canCheckIn(reservation, now) {
+  if (!reservation || reservation.status !== 'approved') return false
+  var rules = reservation.effectiveRules || (reservation.room || {}).effectiveRules || {}
   var startTime = reservation.startTime || reservation.start_time
-  var date = new Date(reservation.date + 'T' + startTime)
-  var diff = now.getTime() - date.getTime()
-  var beforeStart = date.getTime() - now.getTime()
-  return beforeStart <= 30 * 60 * 1000 && diff <= 15 * 60 * 1000
+  if (typeof startTime !== 'string') return false
+  var start = Date.parse(reservation.date + 'T' + startTime.slice(0,5) + ':00+08:00')
+  var current = now ? new Date(now).getTime() : Date.now()
+  return current >= start - Number(rules.checkinBeforeMinutes ?? 15) * 60000 && current <= start + Number(rules.checkinAfterMinutes ?? 15) * 60000
 }
 
 function getRoomTypeIcon(type) {
@@ -131,7 +132,7 @@ function getRoomTypeName(type) {
     dance_room: '舞蹈室',
     multi_purpose_hall: '多功能厅',
     reading_room: '阅览室',
-    party_room: '党团活动室',
+    party_room: '活动室',
     study: '自习室',
     discussion: '研讨室',
     media: '影音室',

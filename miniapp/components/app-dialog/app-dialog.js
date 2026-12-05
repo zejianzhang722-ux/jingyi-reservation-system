@@ -1,8 +1,9 @@
 Component({
   options: { styleIsolation: 'apply-shared' },
-  data: { visible: false, title: '', content: '', editable: false, draft: '', placeholder: '', sections: [], fields: [], reasons: [], reasonIndex: 0, busy: false, error: '', confirmText: '确定', showCancel: true, imageUrl: '', imageError: false },
+  data: { appName: require('../../config/app-info').name, visible: false, title: '', content: '', editable: false, draft: '', placeholder: '', sections: [], fields: [], reasons: [], reasonIndex: 0, busy: false, error: '', confirmText: '确定', showCancel: true, imageUrl: '', imageError: false },
   methods: {
     open: function(options) {
+      this.setData({ appName: require('../../config/app-info').name })
       this._options = options || {};
       var reasons = ['自行填写'].concat(options.reasons || ['申请信息不完整', '预约用途不符合要求', '时间或场地需调整', '请补充相关材料']);
       this.setData({ visible: true, title: options.title || '提示', content: options.editable ? '' : (options.content || ''),

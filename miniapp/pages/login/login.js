@@ -1,23 +1,44 @@
 var app = getApp()
 var auth = require('../../utils/auth')
 var request = require('../../utils/request')
+var openidBinder = require('../../utils/openid')
+var appInfo = require('../../config/app-info')
+var adminNotice = require('../../utils/admin-notice')
 
 Page({
   data: {
+    appName: appInfo.name,
     loginMode: 'student',
     studentId: '',
     cardNo: '',
     username: '',
     password: '',
     submitting: false,
+    noticeLabel: '',
+    showPassword: false,
+    showCardNo: false,
     showServerConfig: false,
     currentServerUrl: '',
     serverOptions: [],
     customServerUrl: ''
   },
 
-  onLoad: function () {
+  onLoad: function (options) {
+    appInfo.applyPage(this)
     this.refreshCurrentServer()
+    if (options && options.notice) {
+      this._notice = adminNotice.read(options.notice)
+      this._noticeExpired = !this._notice
+      this.setData({ loginMode: 'admin', noticeLabel: this._notice ? adminNotice.label(this._notice) : '通知入口已过期，请从消息重新打开' })
+    }
+  },
+
+  onCancelNotice: function () {
+    this._loginAttempt = (this._loginAttempt || 0) + 1
+    adminNotice.cancel()
+    this._notice = null
+    if (auth.isLoggedIn() && auth.isAdmin()) wx.reLaunch({ url: auth.getAdminHome() })
+    else wx.switchTab({ url: '/pages/index/index' })
   },
 
   refreshCurrentServer: function() {
@@ -57,6 +78,7 @@ Page({
   },
 
   switchMode: function (e) {
+    if (this.data.noticeLabel && e.currentTarget.dataset.mode === 'student') { this.onCancelNotice(); return }
     this.setData({
       loginMode: e.currentTarget.dataset.mode,
       studentId: '',
@@ -82,8 +104,19 @@ Page({
     this.setData({ password: e.detail.value })
   },
 
+  togglePassword: function () {
+    this.setData({ showPassword: !this.data.showPassword })
+  },
+
+  toggleCardNo: function () {
+    this.setData({ showCardNo: !this.data.showCardNo })
+  },
+
   onLogin: function () {
     var that = this
+    if (this.data.submitting) return
+    // 键盘可能正挡住按钮，先收起，避免"点了没反应"
+    wx.hideKeyboard({ complete: function () {} })
     if (this.data.loginMode === 'student') {
       this.doStudentLogin()
     } else {
@@ -122,6 +155,7 @@ Page({
       that.setData({ submitting: false })
       if (data && data.token) {
         auth.setAuthData(data)
+        openidBinder.bind()
       }
       wx.showToast({ title: '登录成功', icon: 'success' })
       setTimeout(function () {
@@ -145,11 +179,12 @@ Page({
 
   doAdminLogin: function () {
     var that = this
+    if (this._noticeExpired || (this._notice && !adminNotice.read(this._notice.key))) { wx.showToast({ title: '通知已过期，请从消息重新打开', icon: 'none' }); return Promise.resolve() }
     var username = this.data.username.trim()
     var password = this.data.password.trim()
 
     if (!username) {
-      wx.showToast({ title: '请输入管理员账号', icon: 'none' })
+      wx.showToast({ title: '请输入协助者账号', icon: 'none' })
       return
     }
     if (!password) {
@@ -158,23 +193,36 @@ Page({
     }
 
     this.setData({ submitting: true })
+    this._loginAttempt = (this._loginAttempt || 0) + 1
+    var attempt = this._loginAttempt
 
-    request.post('/auth/login/admin-miniapp', {
+    return request.post('/auth/login/admin-miniapp', {
       username: username,
       password: password
     }, { silent: true }).then(function (data) {
+      if (attempt !== that._loginAttempt) return
       that.setData({ submitting: false })
+      if (!data || !data.token || !data.userInfo) throw new Error('登录验证未完成，请重试')
+      if (that._notice) {
+        var noticeError = adminNotice.loginError(that._notice, data.userInfo)
+        if (noticeError) { wx.showToast({ title: noticeError, icon: 'none', duration: 3000 }); return }
+      }
       if (data && data.token) {
         auth.setAuthData(data)
+        openidBinder.bind()
       }
       var role = (data.userInfo && data.userInfo.role) || ''
-      var roleNameMap = { super_admin: '导生会会长团', admin: '导生管理员', counselor: '书院辅导员' }
-      var roleName = roleNameMap[role] || '管理员'
+      var roleNameMap = { super_admin: '预约负责人', admin: '预约协助者', counselor: '专项审核人' }
+      var roleName = roleNameMap[role] || '协助者'
       wx.showToast({ title: roleName + '登录成功', icon: 'success' })
+      // 验证身份后进入工作台，由管理员主动开启提醒
       setTimeout(function () {
-        wx.reLaunch({ url: auth.getAdminHome() })
+        var target = that._notice ? adminNotice.gatewayUrl(that._notice) : auth.getAdminHome()
+        // reLaunch 失败时兜底 redirectTo，避免停在登录页
+        wx.reLaunch({ url: target, fail: function () { wx.redirectTo({ url: target }) } })
       }, 800)
     }).catch(function (err) {
+      if (attempt !== that._loginAttempt) return
       that.setData({ submitting: false })
       var msg = err.message || '账号或密码错误'
       if (msg.indexOf('网络连接失败') >= 0) {

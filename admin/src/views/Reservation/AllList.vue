@@ -29,7 +29,7 @@
     <el-alert v-if="loadError && tableData.length" :title="loadError" type="warning" show-icon :closable="false" class="stale-alert" />
 
     <el-card shadow="never">
-      <AsyncState
+      <AsyncState preserve-content
         :loading="loading"
         :error="!!loadError && !tableData.length"
         :empty="!loading && !loadError && !tableData.length"
@@ -40,25 +40,25 @@
           <el-button type="primary" @click="resetFilters">重置筛选</el-button>
         </template>
 
-        <el-table :data="tableData" stripe>
-          <el-table-column prop="userName" label="预约人" width="100" />
-          <el-table-column prop="studentId" label="学号" width="130" />
-          <el-table-column prop="roomName" label="功能房" width="130" />
-          <el-table-column prop="date" label="预约日期" width="110" />
-          <el-table-column prop="timeSlot" label="时间段" width="150" />
+        <admin-data-table table-key="reservation.alllist.0" remote-source="/reservation" :reload="onSearch" :data="tableData" stripe>
+          <el-table-column prop="userName" label="预约人" width="100" :formatter="$formatAdminCell" />
+          <el-table-column prop="studentId" label="学号" width="130" :formatter="$formatAdminCell" />
+          <el-table-column prop="roomName" label="功能房" width="130" :formatter="$formatAdminCell" />
+          <el-table-column prop="date" label="预约日期" width="110" :formatter="$formatAdminCell" />
+          <el-table-column prop="timeSlot" label="时间段" width="150" :formatter="$formatAdminCell" />
           <el-table-column prop="status" label="状态" width="90">
             <template #default="{ row }">
               <el-tag :type="reservationStatusType(row.status)" size="small">{{ reservationStatusLabel(row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="purpose" label="用途" min-width="140" show-overflow-tooltip />
-          <el-table-column prop="createdAt" label="创建时间" width="170" />
+          <el-table-column prop="purpose" label="用途" min-width="140" show-overflow-tooltip :formatter="$formatAdminCell" />
+          <el-table-column prop="createdAt" label="创建时间" width="170" :formatter="$formatAdminCell" />
           <el-table-column label="操作" width="100" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" size="small" link @click="handleDetail(row)">详情</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </admin-data-table>
 
         <div v-if="tableData.length" class="pagination-wrap">
           <el-pagination
@@ -74,7 +74,7 @@
       </AsyncState>
     </el-card>
 
-    <el-dialog v-model="detailDialogVisible" title="预约详情" width="600px">
+    <el-dialog append-to-body v-model="detailDialogVisible" title="预约详情" width="600px">
       <el-descriptions :column="2" border v-if="currentRow">
         <el-descriptions-item label="预约人">{{ currentRow.userName }}</el-descriptions-item>
         <el-descriptions-item label="学号">{{ currentRow.studentId }}</el-descriptions-item>
@@ -85,9 +85,9 @@
           <el-tag :type="reservationStatusType(currentRow.status)" size="small">{{ reservationStatusLabel(currentRow.status) }}</el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="用途" :span="2">{{ currentRow.purpose }}</el-descriptions-item>
-        <el-descriptions-item label="创建时间" :span="2">{{ currentRow.createdAt }}</el-descriptions-item>
+        <el-descriptions-item label="创建时间" :span="2">{{ $formatAdminTime(currentRow.createdAt) }}</el-descriptions-item>
         <el-descriptions-item label="审核人" v-if="currentRow.auditor">{{ currentRow.auditor }}</el-descriptions-item>
-        <el-descriptions-item label="审核时间" v-if="currentRow.auditedAt">{{ currentRow.auditedAt }}</el-descriptions-item>
+        <el-descriptions-item label="审核时间" v-if="currentRow.auditedAt">{{ $formatAdminTime(currentRow.auditedAt) }}</el-descriptions-item>
         <el-descriptions-item label="驳回原因" v-if="currentRow.rejectReason" :span="2">{{ currentRow.rejectReason }}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>

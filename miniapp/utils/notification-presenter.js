@@ -30,6 +30,7 @@ function categoryFor(type) {
 }
 function present(row, role) {
   row = row || {}
+  if(typeof row.content==='string')row=Object.assign({},row,{content:row.content.replace(/([：:])(approved|rejected|cleaned|violation)$/,function(_,colon,status){return colon+{approved:'已通过',rejected:'已拒绝',cleaned:'已清理',violation:'违规'}[status]})})
   var payload = row.data || {}
   if (typeof payload === 'string') {
     try { payload = JSON.parse(payload) } catch (err) { payload = {} }
@@ -41,7 +42,12 @@ function present(row, role) {
   var reservationId = payload.reservationId || payload.reservation_id || row.relatedId || row.related_id
   var groupId = payload.groupId || payload.group_id
   var targetUrl = ''
-  if (category === 'group' && groupId) targetUrl = '/pages/group-reserve/group-reserve?mode=detail&groupId=' + encodeURIComponent(groupId)
+  if (type === 'admin_digest') {
+    var latest = payload.latest || {}, kind = latest.posterId ? 'poster' : latest.feedbackId ? 'feedback' : latest.reservationId ? 'reservation' : latest.groupId ? 'group' : 'home'
+    var noticeId = latest.posterId || latest.feedbackId || latest.reservationId || latest.groupId || ''
+    targetUrl = '/pages/admin-notification/admin-notification?kind=' + kind + (noticeId ? '&id=' + encodeURIComponent(noticeId) : '') + '&recipient=' + encodeURIComponent(row.user_id)
+  }
+  else if (category === 'group' && groupId) targetUrl = '/pages/group-reserve/group-reserve?mode=detail&groupId=' + encodeURIComponent(groupId)
   else if (category === 'credit') targetUrl = '/pages/credit-detail/credit-detail'
   else if (reservationId && ['audit', 'reminder', 'noshow_warning', 'waitlist'].indexOf(category) >= 0) {
     if (roleModel.isDormRole(role)) targetUrl = '/pages/dorm-reservations/dorm-reservations?date=' + encodeURIComponent(payload.date || '')

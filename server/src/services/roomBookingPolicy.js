@@ -9,7 +9,7 @@ function forRoom(room) {
   return { counselorOnly: !!counselorOnly, groupOnly, sharedCapacity,
     mode: counselorOnly ? 'counselor_only' : sharedCapacity ? 'shared_capacity'
       : ['study_room', 'study'].includes(type) ? 'seat' : 'exclusive',
-    message: counselorOnly ? '仅通过辅导员预约，不接受系统预约'
+    message: counselorOnly ? '仅通过专项审核人预约，不接受系统预约'
       : type === 'dance_room' ? '团队预约独占；无团队预约时个人可直接进入，有团队预约时个人不可进入'
         : groupOnly ? '仅限至少2人的组团预约，同一时段仅一个团队使用'
           : sharedCapacity ? '可个人或组团预约；请按实际参与人数填写，同一时段合计不得超过容量' : '' };

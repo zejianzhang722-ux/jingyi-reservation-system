@@ -2,6 +2,7 @@
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 import { getErrorPresentation } from './requestErrorPolicy'
+import { remoteSortParams } from './tablePreferences'
 
 const request = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -10,6 +11,7 @@ const request = axios.create({
 
 request.interceptors.request.use(
   (config) => {
+    if((config.method||'get').toLowerCase()==='get')config.params={...remoteSortParams(config.url),...config.params}
     const token = localStorage.getItem('token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`

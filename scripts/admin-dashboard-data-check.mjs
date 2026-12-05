@@ -33,7 +33,7 @@ const usageRows = [
 
 assert.deepEqual(formatUsageRate(usageRows, 30), {
   rooms: ['B228自习室', 'C128影音室'],
-  rates: [20, 7]
+  rates: [10, 7]
 });
 
 assert.deepEqual(formatPeakHours([

@@ -1,0 +1,4 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');let definition,fail=false
+vm.runInNewContext(fs.readFileSync('miniapp/pages/reading-room/reading-room.js','utf8'),{Page:p=>definition=p,require:id=>id.endsWith('/request')?{get:()=>fail?Promise.reject(new Error('offline')):Promise.resolve({status:'inside',currentRecord:{enterTime:'2026-12-04T02:00:00Z'}})}:id.endsWith('/time-format')?require('../miniapp/utils/time-format'):{},wx:{showToast(){}}})
+const p=Object.assign({},definition,{data:structuredClone(definition.data),setData(v){Object.assign(this.data,v)}})
+;(async()=>{await p.checkCurrentStatus();assert.equal(p.data.currentRecord.enterTime,'2026-12-04 10:00');fail=true;await p.checkCurrentStatus();assert.equal(p.data.status,'inside');assert(p.data.statusError);console.log('reading-room refresh failure preserves confirmed presence and shows Beijing time')})().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,14 +1,14 @@
 var dialog = require('../../utils/dialog')
 var request = require('../../utils/request')
 var auth = require('../../utils/auth')
+var timeFormat = require('../../utils/time-format')
 var adminPolicy = require('../../utils/admin-policy')
 var approvalPresenter = require('../../utils/admin-approval-presenter')
 
 var STATUS_LABELS = {
-  pending: '预约审核', counselor_pending: '辅导员审核', approved: '已通过', rejected: '已拒绝',
+  pending: '预约审核', counselor_pending: '重点预约复核', approved: '已通过', rejected: '已拒绝',
   cancelled: '已取消', checked_in: '使用中', completed: '已完成', noshow: '未到场'
 }
-var USER_STATUS_LABELS = { active: '正常', restricted: '受限', disabled: '停用', banned: '已封禁', blocked: '冻结' }
 
 Page({
   data: {
@@ -23,8 +23,8 @@ Page({
     var role = auth.getUserRole()
     if (!auth.isLoggedIn() || !auth.isAdmin()) {
       this.setData({ reservation: null, canApprove: false, canReject: false, processing: false })
-      wx.showToast({ title: '请先登录管理员账号', icon: 'none' })
-      wx.reLaunch({ url: '/pages/login/login' })
+      wx.showToast({ title: '请先登录协助者账号', icon: 'none' })
+      wx.reLaunch({ url: require('../../utils/admin-notice').currentLoginUrl() })
       return false
     }
     if (!adminPolicy.can(role, 'reservationView')) {
@@ -36,6 +36,7 @@ Page({
     return true
   },
   onLoad: function (options) {
+    this.setData({ fromNotice: !!(options && options.notice) })
     if (!this.ensureAccess()) return
     this._reservationId = Number(options && options.id)
     if (!Number.isInteger(this._reservationId) || this._reservationId <= 0) {
@@ -44,6 +45,7 @@ Page({
     }
     this.loadDetail()
   },
+  onNoticeHome: function() { require('../../utils/admin-notice').cancel(); wx.reLaunch({ url: auth.getAdminHome() }) },
   onShow: function () {
     if (!this._hasShown) { this._hasShown = true; return }
     if (this._reservationId && this.ensureAccess() && !this.data.processing) this.loadDetail()
@@ -64,12 +66,10 @@ Page({
     return request.get('/reservation/' + this._reservationId, {}, { silent: true }).then(function (data) {
       if (requestVersion !== that._detailRequestVersion || !that.ensureAccess()) return
       var reservation = approvalPresenter.toCard(data || {})
-      reservation.credit_score = data && data.credit_score
-      reservation.user_status = data && data.user_status
-      reservation.userStatusLabel = USER_STATUS_LABELS[reservation.user_status] || '状态待确认'
       reservation.statusLabel = STATUS_LABELS[reservation.status] || '状态待确认'
       var canAudit = that.canAuditReservation(reservation)
-      that.setData({ reservation: reservation, pageStatus: 'ready', errorMessage: '', canApprove: canAudit, canReject: canAudit })
+      var view = Object.assign({}, reservation, { createdAtText: timeFormat.datetime(reservation.createdAt || reservation.created_at) })
+      that.setData({ reservation: view, pageStatus: 'ready', errorMessage: '', canApprove: canAudit, canReject: canAudit })
     }).catch(function (err) {
       if (requestVersion !== that._detailRequestVersion) return
       that.setData({ reservation: null, pageStatus: 'error', errorMessage: err && err.message ? err.message : '预约详情加载失败，请稍后重试', canApprove: false, canReject: false })

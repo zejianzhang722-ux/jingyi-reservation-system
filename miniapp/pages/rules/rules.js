@@ -4,6 +4,7 @@ var util = require('../../utils/util')
 
 Page({
   data: {
+    roomId: '',
     type: '',
     typeName: '',
     rules: '', rulesSections: [],
@@ -14,6 +15,7 @@ Page({
     var type = options.type || ''
     this.setData({
       type: type,
+      roomId: options.roomId || '',
       typeName: util.getRoomTypeName(type)
     })
     this.loadRules(type)
@@ -21,7 +23,7 @@ Page({
 
   loadRules: function (type) {
     var that = this
-    request.get('/rules', { type: type }, { silent: true }).then(function (data) {
+    request.get('/rules', { type: type, roomId:this.data.roomId }, { silent: true }).then(function (data) {
       that.setData({
         rules: data.content || data || '', rulesSections: rulesPresenter.sections(data.content || data || ''),
         loading: false

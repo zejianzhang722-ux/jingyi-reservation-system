@@ -20,12 +20,12 @@
         </el-button>
       </div>
 
-      <el-table :data="filteredRows" v-loading="loading" stripe>
-        <el-table-column prop="name" label="位置名称" width="180" />
-        <el-table-column prop="building" label="所在楼栋" width="140" />
-        <el-table-column prop="floor" label="楼层" width="80" />
-        <el-table-column prop="maxPosters" label="最大海报数" width="120" />
-        <el-table-column prop="currentPosters" label="当前海报数" width="120" />
+      <admin-data-table table-key="poster.positionmanage.0" :data="filteredRows" v-loading="loading" stripe>
+        <el-table-column prop="name" label="位置名称" width="180" :formatter="$formatAdminCell" />
+        <el-table-column prop="building" label="所在楼栋" width="140" :formatter="$formatAdminCell" />
+        <el-table-column prop="floor" label="楼层" width="80" :formatter="$formatAdminCell" />
+        <el-table-column prop="maxPosters" label="最大海报数" width="120" :formatter="$formatAdminCell" />
+        <el-table-column prop="currentPosters" label="当前海报数" width="120" :formatter="$formatAdminCell" />
         <el-table-column prop="status" label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'danger'" size="small">
@@ -33,17 +33,17 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="描述" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="description" label="描述" min-width="150" show-overflow-tooltip :formatter="$formatAdminCell" />
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" link @click="handleEdit(row)">编辑</el-button>
             <el-button type="danger" size="small" link @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑位置' : '新增位置'" width="500px" @close="resetForm">
+    <el-dialog append-to-body v-model="dialogVisible" :title="isEdit ? '编辑位置' : '新增位置'" width="500px" @close="resetForm">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="位置名称" prop="name">
           <el-input v-model="form.name" placeholder="请输入位置名称" />
@@ -83,7 +83,7 @@ import { getPositions, createPosition, updatePosition, deletePosition } from '@/
 import { getBuildings } from '@/api/room'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ListToolbar from '@/components/admin/ListToolbar.vue'
-import { exportXlsx } from '@/utils/exportXlsx'
+import { exportXlsx, fetchAllPages } from '@/utils/exportXlsx'
 
 const loading = ref(false)
 const submitLoading = ref(false)
@@ -122,25 +122,14 @@ const exportColumns = [
 
 const filters = reactive({ status: '', keyword: '' })
 
-/**
- * 前端兜底筛选：状态精确匹配 + 名称包含匹配。
- * @param {object} row 位置行
- * @returns {boolean} 是否命中
- */
-function matchFilters(row) {
-  const keyword = String(filters.keyword || '').trim().toLowerCase()
-  const statusOk = !filters.status || row.status === filters.status
-  const keywordOk = !keyword || String(row.name || '').toLowerCase().includes(keyword)
-  return statusOk && keywordOk
-}
-
-const filteredRows = computed(() => tableData.value.filter(matchFilters))
+function buildParams(){return {status:filters.status,keyword:filters.keyword.trim()}}
+const filteredRows = computed(() => tableData.value)
 
 async function loadData() {
   loading.value = true
   try {
-    const res = await getPositions({ pageSize: 100 })
-    tableData.value = res.data?.list || []
+    const res = await fetchAllPages(getPositions,buildParams(),{pageSize:100,maxPages:50})
+    tableData.value = res
   } catch (e) {
     // handled
   } finally {
@@ -156,12 +145,11 @@ function resetFilters() {
 }
 
 /**
- * 非分页小表导出：后端一次以 pageSize:100 返回全部位置，且无分页/筛选参数，
- * 因此直接导出「当前已加载 + 已前端筛选」的行，无需分页循环拉取。
+ * 列表与导出使用相同条件，并逐页获取匹配的位置。
  */
 async function handleExport() {
   try {
-    const rows = filteredRows.value
+    const rows = await fetchAllPages(getPositions,buildParams(),{pageSize:100,maxPages:50})
     if (!exportXlsx(exportColumns, rows, '导出_海报位置')) return
     ElMessage.success(`导出成功，共 ${rows.length} 条`)
   } catch (e) {
@@ -182,7 +170,7 @@ function handleEdit(row) {
 
 async function handleDelete(row) {
   try {
-    await ElMessageBox.confirm(`确认删除位置"${row.name}"？`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(`确认删除位置"${row.name}"？历史申请会保留；仍有待审批或有效海报的位置需先处理海报或停用。`, '删除海报位置', { type: 'warning' })
     await deletePosition(row.id)
     ElMessage.success('删除成功')
     loadData()

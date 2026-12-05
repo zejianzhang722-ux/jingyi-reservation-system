@@ -1,0 +1,8 @@
+<view class="notice-entry">
+  <view class="notice-panel">
+    <text class="notice-title">{{title}}</text>
+    <text class="notice-copy">{{loading ? '正在打开通知对应内容…' : (error || '验证管理员身份后继续，原通知内容会为你保留。')}}</text>
+    <button wx:if="{{!loading}}" class="ui-btn ui-btn-primary" bindtap="onRetry">{{error ? '重新打开' : '验证管理员身份'}}</button>
+    <button class="ui-btn ui-btn-ghost" bindtap="onCancel">返回当前身份首页</button>
+  </view>
+</view>

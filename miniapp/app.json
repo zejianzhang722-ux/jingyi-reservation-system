@@ -18,6 +18,8 @@
     "pages/reservation-detail/reservation-detail",
     "pages/my-reservations/my-reservations",
     "pages/notifications/notifications",
+    "pages/notification-list/notification-list",
+    "pages/notification-detail/notification-detail",
     "pages/profile/profile",
     "pages/credit-detail/credit-detail",
     "pages/reading-room/reading-room",
@@ -31,6 +33,7 @@
     "pages/group-list/group-list",
     "pages/qrcode/qrcode",
     "pages/login/login",
+    "pages/admin-notification/admin-notification",
     "pages/profile-edit/profile-edit",
     "pages/admin-home/admin-home",
     "pages/verification/verification",
@@ -54,7 +57,7 @@
   "window": {
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#0066CC",
-    "navigationBarTitleText": "敬一书院",
+    "navigationBarTitleText": "敬一有约",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#F5F6FA"
   },

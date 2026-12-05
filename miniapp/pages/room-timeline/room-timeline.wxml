@@ -3,7 +3,7 @@
     <view class="rules-modal-mask" catchtouchmove="preventBackgroundScroll"></view>
     <view class="rules-modal-content">
       <view class="rules-modal-header">
-        <text class="rules-modal-title">功能房管理制度</text>
+        <text class="rules-modal-title">功能房使用须知</text>
       </view>
       <scroll-view class="rules-modal-body" scroll-y enhanced show-scrollbar="{{true}}" bindscrolltolower="onRulesScrollToLower">
         <view class="rule-section" wx:for="{{rulesSections}}" wx:key="index" wx:for-item="section"><text class="rule-section-title" wx:if="{{section.title}}">{{section.title}}</text><view class="rule-point" wx:for="{{section.items}}" wx:key="index" wx:for-item="point"><text class="rule-point-dot">•</text><text>{{point}}</text></view></view>
@@ -12,7 +12,7 @@
       <view class="rules-modal-footer">
         <view class="rules-agree-row" bindtap="onRulesAgreeChange">
           <view class="rules-checkbox {{rulesAgreed ? 'rules-checkbox-checked' : ''}}"></view>
-          <text class="rules-agree-text">我已知悉上述管理制度并遵守相关规定</text>
+          <text class="rules-agree-text">我已知悉上述使用须知并遵守相关规定</text>
         </view>
         <view class="rules-btn-row">
           <view class="rules-btn rules-btn-cancel" bindtap="onRulesCancel">返回</view>
@@ -34,15 +34,36 @@
   </view>
 
   <text wx:if="{{room.bookingPolicy.message}}">{{room.bookingPolicy.message}}</text>
-  <date-picker wx:if="{{!room.bookingBlocked}}" days="{{4}}" selectedDate="{{selectedDate}}" bind:change="onDateChange"></date-picker>
+  <date-picker wx:if="{{!room.bookingBlocked}}" days="{{bookingDays}}" selectedDate="{{selectedDate}}" bind:change="onDateChange"></date-picker>
 
   <view class="timeline-section" wx:if="{{!loading && room && !room.bookingBlocked}}">
-    <view class="timeline-tip"><text>{{isStudyRoom ? '上下选座 · 左右看时间 · 点击空闲时段' : '左右看时间 · 点击空闲时段预约'}}</text></view>
-    <view class="timeline-viewport">
-    <timeline style="display:block;height:100%" seats="{{seats}}" timeline="{{timeline}}" myReservations="{{myReservations}}"
-              openHour="{{openHour}}" closeHour="{{closeHour}}" maxHours="{{maxHours}}"
-              mode="{{isStudyRoom ? 'seat' : 'room'}}" isToday="{{isToday}}" bind:selecttime="onTimelineSelect">
-    </timeline>
+    <view class="timeline-tip"><text>{{isStudyRoom ? '上下选座 · 左右看时间 · 点击空闲时段' : '点击下方任意空闲时段开始预约'}}</text></view>
+    <view class="timeline-viewport" wx:if="{{isStudyRoom}}">
+      <timeline style="display:block;height:100%" seats="{{seats}}" timeline="{{timeline}}" myReservations="{{myReservations}}"
+                openHour="{{openHour}}" closeHour="{{closeHour}}" maxHours="{{maxHours}}"
+                mode="seat" isToday="{{isToday}}" bind:selecttime="onTimelineSelect">
+      </timeline>
+    </view>
+
+    <!-- 无座位房间：整页时段卡片，避免只剩一行时间线和大片空白 -->
+    <view class="slot-panel" wx:else>
+      <view class="slot-summary">
+        <text class="slot-summary-main">{{selectedDate}} · {{slotFreeCount}} 个时段可约</text>
+        <text class="slot-summary-sub">{{openHourText}}–{{closeHourText}} · 单次最长 {{maxHours}} 小时</text>
+      </view>
+      <view class="slot-list">
+        <view class="slot-item slot-{{item.status}} {{selectedSlotKey === item.key ? 'slot-active' : ''}}"
+              wx:for="{{slotBlocks}}" wx:key="key"
+              data-key="{{item.key}}" data-start="{{item.startHour}}" data-min="{{item.startMin}}"
+              bindtap="onSlotTap">
+          <view class="slot-bar"></view>
+          <view class="slot-main">
+            <text class="slot-time">{{item.label}}</text>
+            <text class="slot-desc">{{item.desc}}</text>
+          </view>
+          <text class="slot-badge">{{item.badge}}</text>
+        </view>
+      </view>
     </view>
   </view>
 
@@ -64,13 +85,13 @@
       </view>
       <view class="time-picker-row">
         <text class="time-picker-label">开始时间</text>
-        <picker mode="selector" range="{{startHourList}}" value="{{startHourIndex}}" bindchange="onStartHourChange">
+        <picker mode="multiSelector" range="{{timeColumns}}" value="{{startPickerValue}}" bindchange="onStartHourChange">
           <text class="time-picker-value">{{selectedStartTimeStr}}</text>
         </picker>
       </view>
       <view class="time-picker-row">
         <text class="time-picker-label">结束时间</text>
-        <picker mode="selector" range="{{endHourList}}" value="{{endHourIndex}}" bindchange="onEndHourChange">
+        <picker mode="multiSelector" range="{{timeColumns}}" value="{{endPickerValue}}" bindchange="onEndHourChange">
           <text class="time-picker-value">{{selectedEndTimeStr}}</text>
         </picker>
       </view>

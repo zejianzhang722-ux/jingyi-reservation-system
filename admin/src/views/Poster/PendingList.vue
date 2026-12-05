@@ -17,20 +17,20 @@
         <span class="table-title">海报审核列表</span>
       </div>
 
-      <el-table class="review-motion-table" :data="filteredRows" v-loading="loading" stripe>
-        <el-table-column prop="userName" label="申请人" width="100" />
-        <el-table-column prop="studentId" label="学号" width="130" />
+      <admin-data-table table-key="poster.pendinglist.0" remote-source="/poster" :reload="onSearch" class="review-motion-table" :data="filteredRows" v-loading="loading" stripe>
+        <el-table-column prop="userName" label="申请人" width="100" :formatter="$formatAdminCell" />
+        <el-table-column prop="studentId" label="学号" width="130" :formatter="$formatAdminCell" />
         <el-table-column label="海报图片" width="100"><template #default="{ row }"><el-image v-if="row.imageUrl" :src="row.imageUrl" :preview-src-list="[row.imageUrl]" preview-teleported fit="cover" style="width:64px;height:80px;border-radius:8px"><template #error><span class="image-note">加载失败</span></template></el-image><span v-else class="image-note">未上传</span></template></el-table-column>
-        <el-table-column prop="title" label="海报标题" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="position" label="张贴位置" width="120" />
-        <el-table-column prop="startDate" label="开始日期" width="110" />
-        <el-table-column prop="endDate" label="结束日期" width="110" />
+        <el-table-column prop="title" label="海报标题" min-width="150" show-overflow-tooltip :formatter="$formatAdminCell" />
+        <el-table-column prop="position" label="张贴位置" width="120" :formatter="$formatAdminCell" />
+        <el-table-column prop="startDate" label="开始日期" width="110" :formatter="$formatAdminCell" />
+        <el-table-column prop="endDate" label="结束日期" width="110" :formatter="$formatAdminCell" />
         <el-table-column prop="status" label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="statusMap[row.status]?.type" size="small">{{ statusMap[row.status]?.label }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="申请时间" width="170" />
+        <el-table-column prop="createdAt" label="申请时间" width="170" :formatter="$formatAdminCell" />
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" link @click="handleDetail(row)">详情</el-button>
@@ -40,7 +40,7 @@
             <el-button type="danger" size="small" link @click="handleViolation(row)" v-if="row.status === 'approved'">违规</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
 
       <div class="pagination-wrap">
         <el-pagination
@@ -55,8 +55,8 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="detailVisible" :title="detail?.title || '海报申请详情'" width="680px"><template v-if="detail"><el-image v-if="detail.imageUrl" :src="detail.imageUrl" :preview-src-list="[detail.imageUrl]" preview-teleported fit="contain" class="poster-full-image"><template #error><el-alert title="海报图片暂时无法加载" type="warning" :closable="false" /></template></el-image><el-alert v-else title="申请人未上传海报图片，可退回补充" type="info" :closable="false" /><el-descriptions :column="2" border class="poster-detail-fields"><el-descriptions-item label="申请人">{{ detail.userName }}</el-descriptions-item><el-descriptions-item label="学号">{{ detail.studentId }}</el-descriptions-item><el-descriptions-item label="申请组织">{{ detail.organization || '未填写' }}</el-descriptions-item><el-descriptions-item label="投放位置">{{ detail.position }}</el-descriptions-item><el-descriptions-item label="开始日期">{{ detail.startDate }}</el-descriptions-item><el-descriptions-item label="结束日期">{{ detail.endDate }}</el-descriptions-item><el-descriptions-item label="内容说明" :span="2">{{ detail.description || '未填写' }}</el-descriptions-item></el-descriptions></template></el-dialog>
-    <el-dialog v-model="rejectDialogVisible" title="驳回海报" width="520px" :close-on-click-modal="!rejectSubmitting" :close-on-press-escape="!rejectSubmitting" :show-close="!rejectSubmitting">
+    <el-dialog append-to-body v-model="detailVisible" :title="detail?.title || '海报申请详情'" width="680px"><template v-if="detail"><el-image v-if="detail.imageUrl" :src="detail.imageUrl" :preview-src-list="[detail.imageUrl]" preview-teleported fit="contain" class="poster-full-image"><template #error><el-alert title="海报图片暂时无法加载" type="warning" :closable="false" /></template></el-image><el-alert v-else title="申请人未上传海报图片，可退回补充" type="info" :closable="false" /><el-descriptions :column="2" border class="poster-detail-fields"><el-descriptions-item label="申请人">{{ detail.userName }}</el-descriptions-item><el-descriptions-item label="学号">{{ detail.studentId }}</el-descriptions-item><el-descriptions-item label="申请组织">{{ detail.organization || '未填写' }}</el-descriptions-item><el-descriptions-item label="投放位置">{{ detail.position }}</el-descriptions-item><el-descriptions-item label="开始日期">{{ detail.startDate }}</el-descriptions-item><el-descriptions-item label="结束日期">{{ detail.endDate }}</el-descriptions-item><el-descriptions-item label="内容说明" :span="2">{{ detail.description || '未填写' }}</el-descriptions-item></el-descriptions></template></el-dialog>
+    <el-dialog append-to-body v-model="rejectDialogVisible" title="驳回海报" width="520px" :close-on-click-modal="!rejectSubmitting" :close-on-press-escape="!rejectSubmitting" :show-close="!rejectSubmitting">
       <el-form :model="rejectForm" label-width="80px">
         <el-form-item label="常用原因"><el-select v-model="rejectForm.preset" placeholder="选择常用原因" clearable @change="value => rejectForm.reason=value || ''"><el-option v-for="reason in rejectReasons" :key="reason" :label="reason" :value="reason" /></el-select></el-form-item>
         <el-form-item label="具体说明">
@@ -92,7 +92,7 @@ const statusMap = {
   rejected: { label: '已驳回', type: 'danger' }
 }
 
-// GET /poster 后端仅支持 status 过滤（scopedQueryController.posters），不支持 keyword → 关键词前端兜底（🔧）。
+// 状态和关键词由服务端在分页前筛选。
 const statusOptions = [
   { label: '待审核', value: 'pending' },
   { label: '已通过', value: 'approved' },
@@ -117,28 +117,8 @@ const filters = reactive({ status: '', keyword: '' })
 const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
 const rejectForm = reactive({ reason: '', preset: '', id: null })
 
-/**
- * 关键词前端兜底：后端 /poster 无 keyword 参数，只能对已加载数据做包含匹配。
- * @param {object} row 海报行
- * @param {string} keyword 关键词
- * @returns {boolean} 是否命中
- */
-function matchKeyword(row, keyword) {
-  const text = String(keyword || '').trim().toLowerCase()
-  if (!text) return true
-  return [row.userName, row.studentId, row.title, row.position]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-    .includes(text)
-}
-
-const filteredRows = computed(() => tableData.value.filter(row => matchKeyword(row, filters.keyword)))
-
-// 列表查询参数单一来源：只带后端支持的 status；keyword 由前端兜底。
-function buildParams() {
-  return { status: filters.status || '' }
-}
+const filteredRows = computed(() => tableData.value)
+function buildParams(){ return {status:filters.status || '',keyword:filters.keyword.trim()} }
 
 async function loadData() {
   loading.value = true
@@ -169,7 +149,7 @@ function resetFilters() {
 /**
  * 导出当前筛选条件下的全量海报申请。
  * 后端 paginationRules 限制 pageSize<=100（scopedQueryController.pagination 亦二次 Math.min(100, ...)），
- * 故按页循环拉取；keyword 后端不支持，导出时对全量结果套用同一套前端过滤，保证「导出 == 当前筛选视图」。
+ * 故按页循环拉取，并沿用列表的状态及关键词。
  */
 async function handleExport() {
   try {
@@ -178,7 +158,7 @@ async function handleExport() {
       maxPages: 50,
       options: { silentError: true }
     })
-    const rows = list.map(posterRow).filter(row => matchKeyword(row, filters.keyword))
+    const rows = list.map(posterRow)
     if (!exportXlsx(exportColumns, rows, '导出_海报审核列表')) return
     ElMessage.success(`导出成功，共 ${rows.length} 条`)
   } catch (e) {

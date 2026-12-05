@@ -1,4 +1,5 @@
 var request = require('../../utils/request')
+var subscribeMessage = require('../../services/subscribeMessage')
 
 Page({
   data: {
@@ -11,13 +12,14 @@ Page({
     typeValues: ['suggestion', 'bug', 'feature', 'other'],
     typeIndex: 0,
     submitting: false,
-    faqList: [
-      { q: '如何预约功能房？', a: '在首页选择功能房类型，选择日期和时间段，填写预约信息即可。' },
-      { q: '如何取消预约？', a: '在"我的预约"中找到对应预约，预约开始前3小时可取消。' },
-      { q: '如何签到？', a: '预约开始前15分钟至开始后15分钟内，在预约详情中出示动态预约码，现场核验后签到。超过开始后15分钟未签到，将记为爽约并扣除信用分。' },
-      { q: '信用分有什么用？', a: '信用分低于60分将限制预约，低于40分将禁止预约。请按时签到避免爽约扣分。' },
-      { q: '可以组团预约吗？', a: '可以，在功能房详情页选择组团预约，邀请同学加入即可。' }
-    ]
+    faqList: [],
+    helpError: ''
+  },
+
+  onShow: function () { return this.loadHelp() },
+  loadHelp: function () {
+    var that=this
+    return request.get('/help',{}, {silent:true}).then(function(data){that.setData({faqList:data.faqList||[],helpError:''})}).catch(function(){that.setData({helpError:'帮助内容暂未加载，请重试'})})
   },
 
   onTypeChange: function (e) {
@@ -36,6 +38,7 @@ Page({
   },
 
   onSubmit: function () {
+    if(this.data.submitting)return
     if (!this.data.form.content) {
       wx.showToast({ title: '请填写反馈内容', icon: 'none' })
       return
@@ -44,6 +47,7 @@ Page({
     var that = this
     this.setData({ submitting: true })
 
+    subscribeMessage.requestSubscribe(['FEEDBACK'])
     request.post('/feedback', this.data.form).then(function () {
       that.setData({ submitting: false })
       wx.showToast({ title: '提交成功', icon: 'success' })
@@ -52,10 +56,7 @@ Page({
       }, 1500)
     }).catch(function () {
       that.setData({ submitting: false })
-      wx.showToast({ title: '已提交', icon: 'success' })
-      setTimeout(function () {
-        wx.navigateBack()
-      }, 1500)
+      wx.showToast({ title: '提交失败，请重试', icon: 'none' })
     })
   },
 

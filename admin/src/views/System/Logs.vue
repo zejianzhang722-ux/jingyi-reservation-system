@@ -33,7 +33,7 @@
     <el-alert v-if="loadError && tableData.length" :title="loadError" type="warning" show-icon :closable="false" />
 
     <el-card shadow="never">
-      <AsyncState
+      <AsyncState preserve-content
         :loading="loading"
         :error="!!loadError && !tableData.length"
         :empty="!loading && !loadError && !tableData.length"
@@ -44,19 +44,20 @@
           <el-button type="primary" @click="resetFilters">重置筛选</el-button>
         </template>
 
-        <el-table :data="tableData" stripe>
-          <el-table-column prop="operatorName" label="操作人" width="100" />
+        <admin-data-table table-key="system.logs.0" remote-source="/admin/operation-logs" :reload="onSearch" :data="tableData" stripe>
+          <el-table-column prop="operatorName" label="操作人" width="100" :formatter="$formatAdminCell" />
           <el-table-column prop="actionLabel" label="具体操作" min-width="150">
             <template #default="{ row }">
               <el-tag :type="actionTypeMap[row.actionCategory] || 'info'" size="small">{{ row.actionLabel || '操作待确认' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="moduleLabel" label="业务范围" width="130" />
-          <el-table-column prop="targetDescription" label="操作对象" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="detail" label="操作详情" min-width="200" show-overflow-tooltip />
-          <el-table-column label="来源记录" width="100"><template #default="{ row }">{{ row.sourceRecorded ? '已记录' : '未记录' }}</template></el-table-column>
-          <el-table-column prop="createdAt" label="操作时间" width="170" />
-        </el-table>
+          <el-table-column prop="actionCategoryLabel" label="操作类型" width="110" />
+          <el-table-column prop="moduleLabel" label="业务范围" width="130" :formatter="$formatAdminCell" />
+          <el-table-column prop="targetDescription" label="操作对象" min-width="180" show-overflow-tooltip :formatter="$formatAdminCell" />
+          <el-table-column prop="detail" label="操作详情" min-width="200" show-overflow-tooltip :formatter="$formatAdminCell" />
+          <el-table-column prop="sourceRecorded" label="来源记录" width="100"><template #default="{ row }">{{ row.sourceRecorded ? '已记录' : '未记录' }}</template></el-table-column>
+          <el-table-column prop="createdAt" label="操作时间" width="170" :formatter="$formatAdminCell" />
+        </admin-data-table>
 
         <div v-if="tableData.length" class="pagination-wrap">
           <el-pagination
@@ -96,6 +97,7 @@ const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
 const exportColumns = [
   { header: '操作人', key: 'operatorName' },
   { header: '具体操作', formatter: row => row.actionLabel || '操作待确认', width: 20 },
+  { header: '操作类型', key: 'actionCategoryLabel' },
   { header: '业务范围', key: 'moduleLabel' },
   { header: '操作对象', key: 'targetDescription', width: 30 },
   { header: '操作详情', key: 'detail', width: 36 },

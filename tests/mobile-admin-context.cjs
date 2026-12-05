@@ -1,0 +1,3 @@
+const assert=require('assert/strict'),fs=require('fs'),vm=require('vm');let def;
+vm.runInNewContext(fs.readFileSync('miniapp/pages/admin-reservation/admin-reservation.js','utf8'),{Page:x=>def=x,require:p=>p.endsWith('auth')?{getUserRole:()=> 'admin'}:{},wx:{}});
+const p={...def,data:{...def.data,page:3,keyword:'林',filterStatus:'pending'},ensureAccess:()=>true,normalizeActivePreset:()=>{},setData(x){Object.assign(this.data,x)},loadData(){}};p.onShow();assert.equal(p.data.page,3);assert.equal(p.data.keyword,'林');assert.equal(p.data.filterStatus,'pending');console.log('return from detail preserves queue page and filters');

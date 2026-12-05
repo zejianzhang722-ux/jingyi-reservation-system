@@ -9,7 +9,7 @@ var CATALOG = [
     title: '工作台与统计',
     items: [
       { key: 'pending', name: '预约审核', desc: '处理共享空间等预约申请', icon: 'check', tone: 'gold', capability: 'ordinaryApproval' },
-      { key: 'counselorPending', name: '辅导员审核', desc: '处理需辅导员把关的特殊空间预约', icon: 'check', tone: 'red', capability: 'counselorApproval' },
+      { key: 'counselorPending', name: '重点预约复核', desc: '处理需专项审核人把关的特殊空间预约', icon: 'check', tone: 'red', capability: 'counselorApproval' },
       { key: 'stats', name: '数据统计', desc: '查看预约、使用、爽约和信用概览', icon: 'chart', tone: 'blue', capability: 'statsView' }
     ]
   },
@@ -22,17 +22,17 @@ var CATALOG = [
     ]
   },
   {
-    title: '宿生与信用',
+    title: '预约者与信用',
     items: [
-      { key: 'users', name: '宿生查询', desc: '查看宿生资料、状态和信用分', icon: 'users', tone: 'purple', capability: 'residentView' },
-      { key: 'violations', name: '违规记录', desc: '查看宿生违规记录', icon: 'warning', tone: 'red', capability: 'violationView' },
+      { key: 'users', name: '预约者查询', desc: '查看预约者资料、状态和信用分', icon: 'users', tone: 'purple', capability: 'residentView' },
+      { key: 'violations', name: '违规记录', desc: '查看预约者违规记录', icon: 'warning', tone: 'red', capability: 'violationView' },
       { key: 'blacklist', name: '黑名单', desc: '管理信用黑名单', icon: 'warning', tone: 'red', capability: 'blacklistManage' }
     ]
   },
   {
-    title: '运营审核',
+    title: '日常审核',
     items: [
-      { key: 'feedback', name: '反馈', desc: '处理宿生反馈和回复', icon: 'chat', tone: 'cyan', capability: 'feedbackManage' },
+      { key: 'feedback', name: '反馈', desc: '处理预约者反馈和回复', icon: 'chat', tone: 'cyan', capability: 'feedbackManage' },
       { key: 'poster', name: '海报审核', desc: '审核移动端活动海报', icon: 'megaphone', tone: 'gold', capability: 'posterReview' }
     ]
   }

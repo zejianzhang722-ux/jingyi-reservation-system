@@ -24,16 +24,16 @@
     <el-card shadow="never">
       <div class="table-header">
         <span class="table-title">阅览室登记记录</span>
-        <el-button type="success" @click="loadCurrent">查看当前在阅</el-button>
+        <el-button type="success" @click="showCurrent">查看当前在阅</el-button>
       </div>
 
-      <el-table :data="filteredTableData" v-loading="loading" stripe>
-        <el-table-column prop="userName" label="姓名" width="100" />
-        <el-table-column prop="studentId" label="学号" width="130" />
-        <el-table-column prop="enterTime" label="进入时间" width="170" />
-        <el-table-column prop="leaveTime" label="离开时间" width="170" />
-        <el-table-column prop="duration" label="停留时长" width="100" />
-        <el-table-column prop="seatNumber" label="座位号" width="80" />
+      <admin-data-table table-key="readingroom.logs.0" remote-source="/reading-room/history" :reload="onSearch" :data="filteredTableData" v-loading="loading" stripe>
+        <el-table-column prop="userName" label="姓名" width="100" :formatter="$formatAdminCell" />
+        <el-table-column prop="studentId" label="学号" width="130" :formatter="$formatAdminCell" />
+        <el-table-column prop="enterTime" label="进入时间" width="170" :formatter="$formatAdminCell" />
+        <el-table-column prop="leaveTime" label="离开时间" width="170" :formatter="$formatAdminCell" />
+        <el-table-column prop="duration" label="停留时长" width="100" :formatter="$formatAdminCell" />
+        <el-table-column prop="seatNumber" label="座位号" width="80" :formatter="$formatAdminCell" />
         <el-table-column prop="status" label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 'reading' ? 'success' : 'info'" size="small">
@@ -41,7 +41,7 @@
             </el-tag>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
 
       <div class="pagination-wrap">
         <el-pagination
@@ -60,17 +60,15 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { getCurrent, getHistory } from '@/api/readingRoom'
+import { getHistory } from '@/api/readingRoom'
 import { ElMessage } from 'element-plus'
 import ListToolbar from '@/components/admin/ListToolbar.vue'
 import { exportXlsx, fetchAllPages } from '@/utils/exportXlsx'
 
 const loading = ref(false)
 const tableData = ref([])
-const isCurrent = ref(false)
 
-// 🔧 后端 GET /reading-room/history 只认 page / pageSize，不支持 date 与任何关键词，
-// 状态下拉也需前端兜底；导出沿用同一套前端规则，保证「导出结果 == 当前筛选视图」。
+// 日期、状态和关键词在服务端分页前筛选。
 const statusOptions = [
   { label: '在阅', value: 'reading' },
   { label: '已离开', value: 'left' }
@@ -91,46 +89,16 @@ const exportColumns = [
 const filters = reactive({ date: '', status: '', keyword: '' })
 const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
 
-function matchFilters(row) {
-  // 状态：reading -> 在阅；其余（含已离开）-> left
-  if (filters.status) {
-    const rowStatus = row.status === 'reading' ? 'reading' : 'left'
-    if (rowStatus !== filters.status) return false
-  }
-  if (filters.date && !String(row.enterTime || '').startsWith(filters.date)) return false
-  const keyword = String(filters.keyword || '').trim().toLowerCase()
-  if (keyword) {
-    const hit = String(row.studentId || '').toLowerCase().includes(keyword) ||
-      String(row.userName || '').toLowerCase().includes(keyword)
-    if (!hit) return false
-  }
-  return true
-}
-
-const filteredTableData = computed(() => tableData.value.filter(row => matchFilters(row)))
+function buildParams() { return { date: filters.date || '', status: filters.status || '', keyword: filters.keyword.trim() } }
+const filteredTableData = computed(() => tableData.value)
+function showCurrent() { filters.status='reading';pagination.page=1;loadData() }
 
 async function loadData() {
-  isCurrent.value = false
   loading.value = true
   try {
-    const res = await getHistory({ page: pagination.page, pageSize: pagination.pageSize }, { silentError: true })
+    const res = await getHistory({ ...buildParams(), page: pagination.page, pageSize: pagination.pageSize }, { silentError: true })
     tableData.value = res.data?.list || []
     pagination.total = res.data?.total || 0
-  } catch (e) {
-    // handled
-  } finally {
-    loading.value = false
-  }
-}
-
-async function loadCurrent() {
-  isCurrent.value = true
-  loading.value = true
-  try {
-    const res = await getCurrent({ page: pagination.page, pageSize: pagination.pageSize })
-    const payload = res.data
-    tableData.value = Array.isArray(payload?.list) ? payload.list : (Array.isArray(payload) ? payload : [])
-    pagination.total = res.data?.total || tableData.value.length
   } catch (e) {
     // handled
   } finally {
@@ -151,21 +119,9 @@ function resetFilters() {
   loadData()
 }
 
-// 「当前在阅」接口不分页（一次性返回全部），直接导出当前已加载 + 已筛选的行；
-// 历史记录是分页接口，必须按页循环拉取全量后再套同一套前端过滤规则。
 async function handleExport() {
   try {
-    let rows = []
-    if (isCurrent.value) {
-      rows = filteredTableData.value
-    } else {
-      const list = await fetchAllPages(getHistory, {}, {
-        pageSize: 100,
-        maxPages: 50,
-        options: { silentError: true }
-      })
-      rows = list.filter(row => matchFilters(row))
-    }
+    const rows = await fetchAllPages(getHistory, buildParams(), {pageSize:100,maxPages:50,options:{silentError:true}})
     if (!exportXlsx(exportColumns, rows, '导出_阅览登记记录')) return
     ElMessage.success(`导出成功，共 ${rows.length} 条`)
   } catch (e) {

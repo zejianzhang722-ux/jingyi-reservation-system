@@ -189,3 +189,5 @@
 .rules-btn-cancel{background:rgba(255,255,255,0.55);border:1rpx solid var(--glass-border);color:#666}
 .rules-btn-confirm{background:#0066CC;color:#fff}
 .rules-btn-disabled{background:#b0c4de;color:#fff}
+
+.rules-modal-content{box-sizing:border-box;min-width:0;max-width:90vw}.rules-modal-body{width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden;padding:24rpx;flex-shrink:1}.rules-agree-text{flex:1;min-width:0;white-space:normal;word-break:break-all}

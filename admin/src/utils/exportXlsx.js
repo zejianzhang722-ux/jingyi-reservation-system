@@ -1,3 +1,4 @@
+import { formatAdminTime } from './dateTime'
 // src/utils/exportXlsx.js
 import * as XLSX from 'xlsx'
 import { ElMessage } from 'element-plus'
@@ -57,7 +58,7 @@ export function exportXlsx(columns, rows, baseName) {
   const exportRows = rows.map(row => {
     const r = {}
     for (const col of columns) {
-      r[col.header] = col.formatter ? col.formatter(row) : (row?.[col.key] ?? '')
+      r[col.header] = formatAdminTime(col.formatter ? col.formatter(row) : (row?.[col.key] ?? ''))
     }
     return r
   })

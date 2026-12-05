@@ -28,7 +28,7 @@
       <el-empty v-if="!reservationBusy && !reservationError && !reservations.length" description="当前条件下暂无预约，请调整日期或筛选条件" :image-size="80" />
       <el-pagination v-model:current-page="reservationPage" :total="reservationTotal" :page-size="12" layout="total, prev, pager, next" @current-change="fetchReservations" class="message" />
     </el-card>
-    <el-dialog v-model="detailVisible" title="预约信息" width="min(520px, 92vw)">
+    <el-dialog append-to-body v-model="detailVisible" title="预约信息" width="min(520px, 92vw)">
       <el-descriptions v-if="selectedReservation" :column="1" border>
         <el-descriptions-item label="预约编号">#{{ selectedReservation.id }}</el-descriptions-item>
         <el-descriptions-item label="预约人">{{ selectedReservation.name }} · {{ selectedReservation.studentId }}</el-descriptions-item>
@@ -80,17 +80,17 @@
           <el-button :loading="recordsBusy" @click="loadRecords">查询 / 刷新</el-button>
         </div>
         <el-alert v-if="recordsError" :title="recordsError" type="error" :closable="false" />
-        <el-table :data="records" v-loading="recordsBusy">
-          <el-table-column prop="createdAt" label="时间" min-width="170" />
-          <el-table-column prop="reservationId" label="预约" width="75" />
-          <el-table-column label="结果" width="95"><template #default="{ row }">{{ labels[row.outcome] || row.outcome }}</template></el-table-column>
-          <el-table-column label="说明" min-width="180"><template #default="{ row }">{{ row.note || row.result?.message }}<p v-if="row.resolution">处理：{{ row.resolution }}</p></template></el-table-column>
+        <admin-data-table table-key="checkin.verification.0" remote-source="/verification/records" :reload="loadRecords" :data="records" v-loading="recordsBusy">
+          <el-table-column prop="createdAt" label="时间" min-width="170" :formatter="$formatAdminCell" />
+          <el-table-column prop="reservationId" label="预约" width="75" :formatter="$formatAdminCell" />
+          <el-table-column prop="outcome" label="结果" width="95"><template #default="{ row }">{{ labels[row.outcome] || row.outcome }}</template></el-table-column>
+          <el-table-column prop="note" label="说明" min-width="180"><template #default="{ row }">{{ row.note || row.result?.message }}<p v-if="row.resolution">处理：{{ row.resolution }}</p></template></el-table-column>
           <el-table-column label="跟进" width="110"><template #default="{ row }">
             <span v-if="row.resolvedAt">已处理</span>
             <el-button v-else-if="canResolve && ['exception', 'rejected'].includes(row.outcome)" link type="primary" @click="resolve(row)">填写处理结果</el-button>
             <span v-else-if="['exception', 'rejected'].includes(row.outcome)">待上级处理</span>
           </template></el-table-column>
-        </el-table>
+        </admin-data-table>
         <el-pagination v-model:current-page="page" :total="total" :page-size="20" layout="total, prev, pager, next" @current-change="fetchRecords" class="message" />
       </el-card>
     </div>

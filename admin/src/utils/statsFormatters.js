@@ -24,7 +24,7 @@ export function formatUsageRate(rows, days = 30) {
   const denominator = Math.max(1, toNumber(days) || 30);
   return {
     rooms: list.map(row => row.room_name || row.name || ''),
-    rates: list.map(row => Math.min(100, Math.round((toNumber(row.reservation_count) / denominator) * 100)))
+    rates: list.map(row => Math.min(100, Math.round((toNumber(row.used_days ?? row.reservation_count) / denominator) * 100)))
   };
 }
 

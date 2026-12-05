@@ -1,43 +1,38 @@
 var request = require('../../utils/request')
 var util = require('../../utils/util')
-var localData = require('../../utils/local-data')
+var timeFormat = require('../../utils/time-format')
 
 Page({
   data: {
-    status: 'idle',
+    status: 'unknown',
     currentRecord: null,
     scanning: false,
-    roomInfo: null
+    roomInfo: null, statusError: '', statusLoading: false
   },
 
   onLoad: function () {
     this.checkCurrentStatus()
-    this.loadRoomInfo()
   },
-
-  loadRoomInfo: function () {
-    var room = localData.getRoomById(15)
-    if (room) {
-      this.setData({ roomInfo: room })
-    }
-  },
+  onShow: function(){if(this._hasShown)return this.checkCurrentStatus();this._hasShown=true},
 
   checkCurrentStatus: function () {
     var that = this
-    request.get('/reading-room/current', {}, { silent: true }).then(function (data) {
+    this.setData({ statusLoading: true, statusError: '' })
+    return request.get('/reading-room/current', {}, { silent: true }).then(function (data) {
       that.setData({
         status: data.status || 'idle',
-        currentRecord: data.currentRecord || null
+        currentRecord: data.currentRecord ? Object.assign({},data.currentRecord,{enterTime:timeFormat.datetime(data.currentRecord.enterTime||data.currentRecord.enter_time)}) : null,
+        statusLoading: false
       })
     }).catch(function () {
       that.setData({
-        status: 'idle',
-        currentRecord: null
+        statusLoading: false, statusError: '暂时无法核实在馆状态，请重新加载。'
       })
     })
   },
 
   onScanEnter: function () {
+    if(this.data.scanning||this.data.statusLoading||this.data.statusError)return
     var that = this
     this.setData({ scanning: true })
     wx.scanCode({
@@ -45,21 +40,13 @@ Page({
         request.post('/reading-room/enter', { code: res.result }).then(function (data) {
           that.setData({
             status: 'inside',
-            currentRecord: data,
+            currentRecord: Object.assign({},data,{enterTime:timeFormat.datetime(data.enterTime||data.enter_time)}),
             scanning: false
           })
           wx.showToast({ title: '登记成功', icon: 'success' })
         }).catch(function () {
-          var now = new Date()
-          that.setData({
-            status: 'inside',
-            currentRecord: {
-              enterTime: util.formatDate(now, 'YYYY-MM-DD') + ' ' + util.formatTime(now.getHours(), now.getMinutes()),
-              roomName: 'D127阅览室'
-            },
-            scanning: false
-          })
-          wx.showToast({ title: '登记成功', icon: 'success' })
+          that.setData({ scanning: false })
+          wx.showToast({ title: '登记失败，请重试', icon: 'none' })
         })
       },
       fail: function () {
@@ -69,6 +56,7 @@ Page({
   },
 
   onScanLeave: function () {
+    if(this.data.scanning||this.data.statusLoading||this.data.statusError)return
     var that = this
     this.setData({ scanning: true })
     wx.scanCode({
@@ -81,12 +69,8 @@ Page({
           })
           wx.showToast({ title: '已登记离开', icon: 'success' })
         }).catch(function () {
-          that.setData({
-            status: 'idle',
-            currentRecord: null,
-            scanning: false
-          })
-          wx.showToast({ title: '已登记离开', icon: 'success' })
+          that.setData({ scanning: false })
+          wx.showToast({ title: '离开登记失败，请重试', icon: 'none' })
         })
       },
       fail: function () {

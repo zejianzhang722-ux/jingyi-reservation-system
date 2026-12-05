@@ -5,7 +5,7 @@
         <div class="logo-mark">敬</div>
         <transition name="fade">
           <div v-show="!isCollapse" class="logo-copy">
-            <span class="logo-text">敬一书院</span>
+            <span class="logo-text">{{ branding.name }}</span>
             <span class="logo-subtitle">{{ workspaceLabel }}</span>
           </div>
         </transition>
@@ -143,6 +143,9 @@
                   <el-dropdown-item command="dashboard">
                     <el-icon><DataBoard /></el-icon>工作台
                   </el-dropdown-item>
+                  <el-dropdown-item v-if="userStore.userInfo.role === 'super_admin'" command="app-settings">
+                    <el-icon><Setting /></el-icon>小程序信息设置
+                  </el-dropdown-item>
                   <el-dropdown-item divided command="logout">
                     <el-icon><SwitchButton /></el-icon>退出登录
                   </el-dropdown-item>
@@ -162,7 +165,7 @@
       </el-main>
     </el-container>
 
-    <el-dialog v-model="quickSearchVisible" title="快速导航" width="520px" class="quick-search-dialog">
+    <el-dialog append-to-body v-model="quickSearchVisible" title="快速导航" width="520px" class="quick-search-dialog">
       <el-input v-model="quickKeyword" placeholder="输入功能名称，例如：预约、账号、黑名单" clearable autofocus />
       <div class="quick-list">
         <div
@@ -185,10 +188,12 @@
 </template>
 
 <script setup>
+import { formatAdminTime } from '@/utils/dateTime'
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, Bell } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
+import { branding, loadBranding } from '@/state/branding'
 import { buildNavigation, getNavigationSectionForRoute } from '@/router/adminRoutes'
 import { getPendingCount } from '@/api/reservation'
 import { getNotifications, getUnreadCount, markRead, markAllRead } from '@/api/notification'
@@ -205,6 +210,7 @@ import {
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+loadBranding()
 const isCollapse = ref(false)
 const quickSearchVisible = ref(false)
 const quickKeyword = ref('')
@@ -330,13 +336,7 @@ async function handleNotifyClick(item) {
   await loadUnreadCount()
 }
 
-function formatNotifyTime(value) {
-  if (!value) return ''
-  const date = new Date(String(value).replace(' ', 'T'))
-  if (Number.isNaN(date.getTime())) return String(value)
-  const pad = function(n) { return String(n).padStart(2, '0') }
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
+function formatNotifyTime(value) { return formatAdminTime(value) }
 
 watch(() => userStore.token, loadPendingCount, { immediate: true })
 watch(() => userStore.token, loadUnreadCount, { immediate: true })
@@ -424,6 +424,8 @@ function handleCommand(command) {
     userStore.logout()
   } else if (command === 'dashboard') {
     router.push('/dashboard')
+  } else if (command === 'app-settings') {
+    router.push('/account/app-settings')
   }
 }
 </script>
@@ -437,7 +439,7 @@ function handleCommand(command) {
   background: linear-gradient(180deg, #103B70 0%, #0B1F35 100%);
   transition: width var(--jy-motion-normal, 260ms) var(--jy-motion-spring, cubic-bezier(0.16, 1, 0.3, 1));
   overflow: hidden;
-  box-shadow: 2px 0 12px rgba(0, 21, 41, 0.14);
+  box-shadow: 8px 0 34px rgba(9, 35, 66, .18), inset -1px 0 0 rgba(255,255,255,.13);
   position: relative;
   z-index: 20;
 }
@@ -447,7 +449,7 @@ function handleCommand(command) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 25% 8%, rgba(196, 148, 58, 0.22), transparent 26%), radial-gradient(circle at 90% 78%, rgba(0, 102, 204, 0.26), transparent 32%);
+  background: radial-gradient(circle at 25% 8%, rgba(196, 148, 58, .15), transparent 28%), radial-gradient(circle at 90% 78%, rgba(51, 153, 255, .20), transparent 36%);
 }
 
 .logo-container {
@@ -570,15 +572,17 @@ function handleCommand(command) {
 }
 
 .main-container {
-  background-color: var(--jy-bg, #F5F6FA);
+  background: linear-gradient(145deg, #edf6f4, #f7f3ee 55%, #ebf5f4);
 }
 
 .layout-header {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(14px);
+  background: rgba(255, 255, 255, .74);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(255,255,255,.88);
   padding: 0;
   height: 68px;
-  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.06);
+  box-shadow: 0 8px 28px rgba(43, 99, 109, .07), inset 0 1px 0 #fff;
   z-index: 10;
 }
 
@@ -723,7 +727,7 @@ function handleCommand(command) {
 .layout-main {
   padding: 22px;
   overflow-y: auto;
-  background-color: var(--jy-bg, #F5F6FA);
+  background: transparent;
 }
 
 .route-fade-enter-active,

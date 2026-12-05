@@ -1,6 +1,6 @@
 <view class="container motion-page motion-stack">
   <view class="page-tip">
-    <text>组团预约按实际参与人数预留（含发起人）；成员可登记，无需先加入。发起人承担签到与爽约责任。</text>
+    <text>按实际参与人数预留（含发起人），受邀成员须在期限内接受或说明拒绝原因；全部接受后成团，任意一人完成签到即可。</text>
   </view>
 
   <view class="loading" wx:if="{{loading && !groups.length}}">加载中...</view>
@@ -42,4 +42,5 @@
       </view>
     </view>
   </view>
+  <button wx:if="{{hasMore && !loading}}" bindtap="onLoadMore">加载更多</button>
 </view>

@@ -25,7 +25,7 @@
 
         <div class="hero-copy">
           <h1>
-            敬一书院
+            {{ branding.name }}
             <span>功能房预约平台</span>
           </h1>
           <p>面向书院空间运营的统一后台：预约审核、签到核销、信用治理、空间维护与运营统计在一个界面内完成。</p>
@@ -97,6 +97,8 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { ElMessage } from 'element-plus'
 import SpaceScene from '@/components/space/SpaceScene.vue'
+  import { branding, loadBranding } from '@/state/branding'
+  loadBranding()
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -553,14 +555,14 @@ async function handleLogin() {
 .login-card {
   width: 430px;
   padding: 34px 34px 28px;
-  background: rgba(248, 251, 255, 0.92);
-  backdrop-filter: blur(26px);
-  -webkit-backdrop-filter: blur(26px);
+  background: linear-gradient(145deg, rgba(255,255,255,.91), rgba(235,248,246,.78));
+  backdrop-filter: blur(32px);
+  -webkit-backdrop-filter: blur(32px);
   border-radius: 24px;
   box-shadow:
-    0 28px 80px rgba(0, 0, 0, 0.24),
-    0 0 0 1px rgba(255, 255, 255, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    0 28px 80px rgba(12, 47, 59, .22),
+    0 0 0 1px rgba(255, 255, 255, .9),
+    inset 0 2px 0 rgba(255, 255, 255, .96);
   position: relative;
   z-index: 4;
   overflow: hidden;

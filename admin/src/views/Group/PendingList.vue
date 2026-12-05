@@ -50,19 +50,19 @@
     <el-alert v-if="actionError" :title="actionError" type="error" show-icon closable @close="actionError = ''" />
 
     <el-card shadow="never">
-      <el-table class="review-motion-table" :data="tableData" v-loading="loading" @selection-change="handleSelectionChange" stripe>
+      <admin-data-table table-key="group.pendinglist.0" remote-source="/groups/pending" :reload="onSearch" class="review-motion-table" :data="tableData" v-loading="loading" @selection-change="handleSelectionChange" stripe>
         <el-table-column type="selection" width="50" />
-        <el-table-column prop="title" label="组团标题" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="creatorName" label="发起人" width="110" />
-        <el-table-column prop="roomName" label="功能房" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="date" label="日期" width="115" />
-        <el-table-column label="时间段" width="130">
+        <el-table-column prop="title" label="组团标题" min-width="160" show-overflow-tooltip :formatter="$formatAdminCell" />
+        <el-table-column prop="creatorName" label="发起人" width="110" :formatter="$formatAdminCell" />
+        <el-table-column prop="roomName" label="功能房" min-width="140" show-overflow-tooltip :formatter="$formatAdminCell" />
+        <el-table-column prop="date" label="日期" width="115" :formatter="$formatAdminCell" />
+        <el-table-column prop="startHour" label="时间段" width="130">
           <template #default="{ row }">{{ row.startHour }} - {{ row.endHour }}</template>
         </el-table-column>
-        <el-table-column label="人数" width="90">
+        <el-table-column prop="memberCount" label="人数" width="90">
           <template #default="{ row }">{{ row.memberCount }}/{{ row.maxMembers }}</template>
         </el-table-column>
-        <el-table-column label="审批状态" width="130">
+        <el-table-column prop="approvalStatus" label="审批状态" width="130">
           <template #default="{ row }">
             <el-tag :type="approvalTagType(row.approvalStatus)" size="small">
               {{ approvalText(row.approvalStatus) }}
@@ -76,7 +76,7 @@
             <el-button type="primary" size="small" link @click="openDetail(row)">详情</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
 
       <div class="pagination-wrap">
         <el-pagination
@@ -91,7 +91,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="rejectDialogVisible" title="退回组团预约" width="500px">
+    <el-dialog append-to-body v-model="rejectDialogVisible" title="退回组团预约" width="500px">
       <el-form :model="rejectForm" label-width="90px">
         <el-form-item label="常用原因">
           <el-select v-model="rejectTemplate" placeholder="选择后可继续修改" clearable style="width: 100%" @change="applyRejectTemplate">
@@ -129,16 +129,16 @@
 
       <div class="member-section" v-if="currentRow">
         <div class="member-title">成员列表（{{ currentRow.members.length }}）</div>
-        <el-table :data="currentRow.members" size="small" stripe>
-          <el-table-column prop="name" label="姓名" min-width="100" />
-          <el-table-column prop="studentId" label="学号" min-width="130" />
-          <el-table-column label="身份" width="100">
+        <admin-data-table table-key="group.pendinglist.1" :data="currentRow.members" size="small" stripe>
+          <el-table-column prop="name" label="姓名" min-width="100" :formatter="$formatAdminCell" />
+          <el-table-column prop="studentId" label="学号" min-width="130" :formatter="$formatAdminCell" />
+          <el-table-column prop="isCreator" label="身份" width="100">
             <template #default="{ row }">
               <el-tag v-if="row.isCreator" type="warning" size="small">发起人</el-tag>
               <span v-else>成员</span>
             </template>
           </el-table-column>
-        </el-table>
+        </admin-data-table>
       </div>
 
       <template #footer>

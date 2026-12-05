@@ -2,6 +2,8 @@ var request = require('../../utils/request')
 var util = require('../../utils/util')
 var localData = require('../../utils/local-data')
 var bookingPolicy = require('../../utils/room-booking-policy')
+var foregroundRefresh = require('../../utils/foreground-refresh')
+var facilityLabels = require('../../utils/facility-labels')
 
 function getIconKey(type) {
   var map = {
@@ -49,47 +51,38 @@ Page({
     wx.setNavigationBarTitle({
       title: keyword ? '搜索: ' + keyword : (title || '功能房列表')
     })
-    this.initLocalRooms()
-    this.fetchRemoteRooms()
   },
 
+  onShow: function () { return foregroundRefresh.start(this, this.fetchRemoteRooms) },
+  onHide: function () { foregroundRefresh.stop(this) },
+  onUnload: function () { foregroundRefresh.stop(this) },
   onPullDownRefresh: function () {
-    this.fetchRemoteRooms()
-    wx.stopPullDownRefresh()
-  },
-
-  initLocalRooms: function () {
-    var rooms = this.enhanceRooms(localData.filterLocalRooms(this.data.type, this.data.keyword))
-    this.setData({
-      rooms: rooms,
-      loading: false,
-      isOffline: true
-    })
+    return this.fetchRemoteRooms().then(function () { wx.stopPullDownRefresh() })
   },
 
   fetchRemoteRooms: function () {
+    if (this._roomsPromise) return this._roomsPromise
     var that = this
     var params = {}
     if (this.data.keyword) params.keyword = this.data.keyword
 
-    request.get('/room', params, { silent: true }).then(function (data) {
+    this._roomsPromise = request.get('/room', params, { silent: true }).then(function (data) {
       var rooms = Array.isArray(data) ? data : []
-      if (rooms.length === 0 && !that.data.keyword) return
       rooms = that.filterRooms(that.enhanceRooms(rooms))
       that.setData({
         rooms: rooms,
         loading: false,
         isOffline: false
       })
-    }).catch(function () {})
+    }).catch(function () { that.setData({ loading: false, isOffline: true }) }).then(function () { that._roomsPromise = null })
+    return this._roomsPromise
   },
 
   enhanceRooms: function (rooms) {
     return (rooms || []).map(function (r) {
       var room = Object.assign({}, r)
       room.typeColor = localData.getTypeColor(r.type) || '#1890FF'
-      room.facilities = room.facilities || ''
-      room.facilityList = room.facilities ? room.facilities.split(',').filter(function (item) { return item }) : []
+      room.facilityList = facilityLabels.labels(room.facilities)
       room = bookingPolicy.presentRoom(room)
       room.openTimeText = (room.open_start_time || '08:00') + '-' + (room.open_end_time || '22:00')
       room.capacityText = room.capacity ? room.capacity + '人' : '未设置'

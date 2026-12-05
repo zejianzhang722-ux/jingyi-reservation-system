@@ -1,4 +1,4 @@
-<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
+<view class="container {{reducedMotion ? 'motion-reduced' : ''}} motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
   <scroll-view class="category-scroll" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
     <view class="categories">
       <view class="category-item {{currentCategory === item.key ? 'category-active' : ''}}"
@@ -10,7 +10,7 @@
   </scroll-view>
 
   <view class="notification-header" wx:if="{{unreadCount > 0}}">
-    <text class="unread-text">{{unreadCount}}条未读</text>
+    <text class="unread-text">{{unreadScope === 'loaded' ? '已加载消息中' : ''}}{{unreadCount}}条未读</text>
     <text class="mark-read-btn" bindtap="onMarkAllRead">全部已读</text>
   </view>
 
@@ -25,17 +25,19 @@
       <view class="notification-content">
         <view class="notification-title-row">
           <text class="notification-title">{{item.title || item.typeLabel}}</text>
-          <text class="notification-time">{{item.timeAgo || item.createdAt || item.created_at}}</text>
+          <text class="notification-time">{{item.timeText || item.timeAgo || '-'}}</text>
         </view>
         <text class="notification-body">{{item.categoryLabel}} · {{item.content || '请查看相关通知详情'}}</text>
       </view>
     </view>
   </view>
 
-  <view class="empty-state" wx:if="{{!loading && notifications.length === 0}}">
+  <view class="empty-state" wx:if="{{!loading && !loadError && notifications.length === 0}}">
     <view class="empty-icon-svg"></view>
     <text class="empty-text">暂无消息</text>
   </view>
+  <view wx:if="{{loadError}}" class="empty-state"><text>{{loadError}}</text><button class="ui-btn ui-btn-ghost" bindtap="onRetry">重新加载</button></view>
+  <button wx:if="{{hasMore}}" class="ui-btn ui-btn-ghost" bindtap="onLoadMore" loading="{{loadingMore}}" disabled="{{loadingMore}}">加载更多消息</button>
 
   <view class="loading-state" wx:if="{{loading}}">
     <view class="loading-spinner"></view>

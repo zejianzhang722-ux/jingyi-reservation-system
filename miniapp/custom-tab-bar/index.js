@@ -1,6 +1,7 @@
 Component({
   data: {
     selected: 0,
+    unread: 0,
     nativeTabPaths: [
       '/pages/index/index',
       '/pages/my-reservations/my-reservations',
@@ -15,9 +16,26 @@ Component({
     ],
     list: []
   },
-  lifetimes: { attached: function () { this.switchTabList() } },
-  pageLifetimes: { show: function () { this.switchTabList() } },
+  lifetimes: { attached: function () { this.switchTabList(); this.refreshUnread() } },
+  pageLifetimes: { show: function () { this.switchTabList(); this.refreshUnread() } },
   methods: {
+    // 未读角标：每次页面显示时刷新，未登录或失败时静默清除
+    refreshUnread: function () {
+      var that = this
+      if (!wx.getStorageSync('token')) { that.applyBadge(0); return }
+      require('../utils/request').get('/notification/unread-count', {}, { silent: true }).then(function (data) {
+        that.applyBadge(Number(data && data.count) || 0)
+      }).catch(function () {
+        that.applyBadge(0)
+      })
+    },
+    applyBadge: function (count) {
+      var source = this.data.list.length ? this.data.list : this.data.studentList
+      var list = source.map(function (item, index) {
+        return index === 2 ? Object.assign({}, item, { badge: count }) : item
+      })
+      this.setData({ list: list, unread: count })
+    },
     switchTabList: function () {
       var currentPaths = this.data.list.map(function (item) { return item.pagePath }).join(',')
       var targetPaths = this.data.studentList.map(function (item) { return item.pagePath }).join(',')

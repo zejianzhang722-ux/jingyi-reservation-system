@@ -2,12 +2,12 @@ var auth = require('./auth')
 var request = require('./request')
 function key() { return 'mini_' + Date.now() + '_' + Math.random().toString(36).slice(2) }
 var labels = { ready: '待确认', passed: '签到成功', duplicate: '已签到', exception: '现场异常', rejected: '核验失败' }
-var statusLabels = { approved: '待签到', checked_in: '使用中 · 已签到', completed: '已完成', pending: '待审核', counselor_pending: '待辅导员审核', cancelled: '已取消', rejected: '未通过', noshow: '未到场' }
+var statusLabels = { approved: '待签到', checked_in: '使用中 · 已签到', completed: '已完成', pending: '待审核', counselor_pending: '待重点复核', cancelled: '已取消', rejected: '未通过', noshow: '未到场' }
 function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) }
 module.exports = function (section) { return {
   data: { me: null, credential: '', result: null, identity: false, note: '', busy: false, error: '', records: [], page: 1, total: 0, reservationId: '', outcomeIndex: 0, outcomes: ['全部', '签到成功', '重复核验', '现场异常', '核验失败'], canResolve: false, uncertain: false },
   onLoad: function (options) {
-    this.setData({ section: section, sectionTitle: { home: '宿管工作台', reservations: '预约查询', scan: '扫码办理签到', records: '签到记录', spaces: '空间监控' }[section], spaces: [], spaceFilter: 0, spaceFilters: ['全部房间', '使用中', '待签到', '无使用记录', '未开放'], spaceSearch: '', spaceError: '' })
+    this.setData({ section: section, sectionTitle: { home: '现场协助者工作台', reservations: '预约查询', scan: '扫码办理签到', records: '签到记录', spaces: '空间监控' }[section], spaces: [], spaceFilter: 0, spaceFilters: ['全部房间', '使用中', '待签到', '无使用记录', '未开放'], spaceSearch: '', spaceError: '' })
     if (!auth.isLoggedIn() || !auth.isAdmin()) { wx.reLaunch({ url: '/pages/login/login' }); return }
     var self = this
     var date = options && /^\d{4}-\d{2}-\d{2}$/.test(options.date || '') ? options.date : today()
@@ -16,7 +16,7 @@ module.exports = function (section) { return {
   },
   openSection: function (e) { var paths = { reservations: 'dorm-reservations', scan: 'dorm-scan', records: 'dorm-records', spaces: 'dorm-spaces' }; var next = paths[e.currentTarget.dataset.section]; if (next) wx.navigateTo({ url: '/pages/' + next + '/' + next }) },
   refreshSection: function () { if (!this.data.me) return Promise.resolve(); return section === 'spaces' ? this.loadSpaces() : section === 'records' ? this.loadRecords(true) : (section === 'home' || section === 'reservations') ? this.loadReservations() : Promise.resolve() },
-  loadSpaces: function () { var self = this; return request.get('/verification/spaces', {}, { silent: true }).then(function (r) { self._spaces = r.list; self.setData({ spaceSummary: r.summary, spaceUpdatedAt: new Date(r.updatedAt).toLocaleTimeString(), spaceError: '' }); self.filterSpaces() }).catch(function () { self.setData({ spaceError: '空间状态更新失败，请刷新；仍失败请联系书院导生会会长团' }) }) },
+  loadSpaces: function () { var self = this; return request.get('/verification/spaces', {}, { silent: true }).then(function (r) { self._spaces = r.list; self.setData({ spaceSummary: r.summary, spaceUpdatedAt: new Date(r.updatedAt).toLocaleTimeString(), spaceError: '' }); self.filterSpaces() }).catch(function () { self.setData({ spaceError: '空间状态更新失败，请刷新；仍失败请联系预约负责人' }) }) },
   spaceFilterChange: function (e) { this.setData({ spaceFilter: Number(e.detail.value) }); this.filterSpaces() },
   filterSpaces: function () { var status = ['', 'in_use', 'awaiting', 'idle', 'closed'][this.data.spaceFilter], search = this.data.spaceSearch.trim().toLowerCase(); this.setData({ spaces: (this._spaces || []).filter(function (room) { return (!status || room.state === status) && (!search || (room.name + ' ' + room.location).toLowerCase().indexOf(search) >= 0) }) }) },
   onShow: function () { var self = this; this._visible = true; this.refreshSection(); clearInterval(this._timer); this._timer = setInterval(function () { if (self._visible) self.refreshSection() }, 15000) },
@@ -43,7 +43,7 @@ module.exports = function (section) { return {
     var self = this
     wx.scanCode({ onlyFromCamera: true, scanType: ['qrCode'], success: function (r) { self.setData({ credential: r.result }); self.preview() }, fail: function (e) {
       if (String(e.errMsg).indexOf('cancel') >= 0) return
-      self.setData({ error: '扫码失败，请允许使用相机并重扫宿生最新预约码；仍失败请联系书院导生会会长团' })
+      self.setData({ error: '扫码失败，请允许使用相机并重扫预约者最新预约码；仍失败请联系预约负责人' })
       request.post('/verification/failure', { requestId: key(), reason: 'scan_failed' }, { silent: true }).catch(function () {})
     } })
   },

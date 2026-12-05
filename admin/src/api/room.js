@@ -12,6 +12,11 @@ export function create(data) {
   return request.post('/admin/rooms', data)
 }
 
+export function importRooms(rows) {
+  return request.post('/admin/rooms/import', { rows })
+}
+export function previewImportRooms(rows){return request.post('/admin/rooms/import-preview',{rows})}
+
 export function update(id, data) {
   return request.put(`/admin/rooms/${id}`, data)
 }
@@ -29,7 +34,7 @@ export function getSeats(roomId, params) {
 }
 
 export function createSeats(roomId, data) {
-  return request.post('/admin/seats/batch', data)
+  return request.post('/admin/seats/batch', { ...data, roomId })
 }
 
 export function updateSeat(roomId, seatId, data) {
@@ -58,4 +63,8 @@ export function updateBuilding(id, data) {
 
 export function deleteBuilding(id) {
   return request.delete(`/admin/buildings/${id}`)
+}
+
+export function getCreateDefaults() {
+  return request.get('/admin/config')
 }

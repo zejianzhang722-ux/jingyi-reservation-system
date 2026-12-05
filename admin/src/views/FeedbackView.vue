@@ -31,7 +31,7 @@
     <el-alert v-if="loadError && feedbacks.length" :title="loadError" type="warning" show-icon :closable="false" class="load-alert" />
 
     <el-card shadow="never">
-      <AsyncState
+      <AsyncState preserve-content
         :loading="loading"
         :error="!!loadError && !feedbacks.length"
         :empty="!loading && !loadError && !feedbacks.length"
@@ -42,8 +42,8 @@
           <el-button type="primary" @click="resetFilters">重置筛选</el-button>
         </template>
 
-        <el-table :data="filteredRows" stripe>
-          <el-table-column prop="userName" label="用户" width="110" />
+        <admin-data-table table-key="feedbackview.0" remote-source="/feedback" :reload="onSearch" :data="filteredRows" stripe>
+          <el-table-column prop="userName" label="用户" width="110" :formatter="$formatAdminCell" />
           <el-table-column prop="type" label="类型" width="110">
             <template #default="{ row }">
               <el-tag :type="row.type === 'bug' ? 'danger' : row.type === 'feature' ? 'success' : 'info'" size="small">
@@ -51,8 +51,8 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="content" label="内容" min-width="220" show-overflow-tooltip />
-          <el-table-column prop="contact" label="联系方式" width="140" />
+          <el-table-column prop="content" label="内容" min-width="220" show-overflow-tooltip :formatter="$formatAdminCell" />
+          <el-table-column prop="contact" label="联系方式" width="140" :formatter="$formatAdminCell" />
           <el-table-column prop="status" label="状态" width="100">
             <template #default="{ row }">
               <el-tag :type="row.status === 'resolved' ? 'success' : 'warning'" size="small">
@@ -60,14 +60,14 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="createdAt" label="提交时间" width="170" />
+          <el-table-column prop="createdAt" label="提交时间" width="170" :formatter="$formatAdminCell" />
           <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">
               <el-button v-if="row.status !== 'resolved'" type="primary" size="small" link @click="openResolve(row)">回复处理</el-button>
               <el-button v-else type="info" size="small" link @click="openResolve(row)">查看回复</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </admin-data-table>
         <div v-if="feedbacks.length" class="pagination-wrap">
           <el-pagination
             v-model:current-page="page"
@@ -82,7 +82,7 @@
       </AsyncState>
     </el-card>
 
-    <el-dialog v-model="resolveDialogVisible" title="回复反馈" width="520px">
+    <el-dialog append-to-body v-model="resolveDialogVisible" title="回复反馈" width="520px">
       <el-descriptions v-if="currentFeedback" :column="1" border class="feedback-detail">
         <el-descriptions-item label="用户">{{ currentFeedback.userName }}</el-descriptions-item>
         <el-descriptions-item label="类型">{{ typeMap[currentFeedback.type] || '类型待确认' }}</el-descriptions-item>
@@ -116,7 +116,7 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const statusFilter = ref('')
-// GET /feedback 后端仅支持 status，不支持 keyword → 关键词前端兜底（🔧）。
+// 状态和关键词由服务端在分页前筛选。
 const keyword = ref('')
 const resolveDialogVisible = ref(false)
 const currentFeedback = ref(null)
@@ -143,22 +143,7 @@ const exportColumns = [
   { header: '提交时间', key: 'createdAt', width: 20 }
 ]
 
-/**
- * 关键词前端兜底：后端无 keyword 参数，只能对已加载数据做包含匹配。
- * @param {object} row 反馈行
- * @returns {boolean} 是否命中
- */
-function matchKeyword(row) {
-  const text = String(keyword.value || '').trim().toLowerCase()
-  if (!text) return true
-  return [row.userName, row.content]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-    .includes(text)
-}
-
-const filteredRows = computed(() => feedbacks.value.filter(matchKeyword))
+const filteredRows = computed(() => feedbacks.value)
 
 const pendingCount = computed(() => feedbacks.value.filter(item => item.status !== 'resolved').length)
 const resolvedCount = computed(() => feedbacks.value.filter(item => item.status === 'resolved').length)
@@ -166,9 +151,9 @@ const resolvedCount = computed(() => feedbacks.value.filter(item => item.status 
 // 导出专用的取数函数：与列表加载共用同一条 /feedback 请求，仅多传 silentError。
 const fetchFeedbacks = (params, options = {}) => request.get('/feedback', { ...options, params })
 
-// 列表查询参数单一来源：只带后端支持的 status；keyword 由前端兜底。
+// 列表与导出共用筛选条件。
 function buildParams() {
-  return { status: statusFilter.value || '' }
+  return { status: statusFilter.value || '', keyword: keyword.value.trim() }
 }
 
 const feedbackRequest = createLatestRequestCoordinator({
@@ -206,7 +191,7 @@ function resetFilters() {
 /**
  * 导出当前筛选条件下的全量反馈。
  * 后端 /feedback 未挂 pageSize 上限校验，但统一按 100/页循环拉取，避免单次请求过大；
- * keyword 后端不支持，导出时对全量结果套用同一套前端过滤，保证「导出 == 当前筛选视图」。
+ * 列表与导出使用相同筛选条件。
  */
 async function handleExport() {
   try {
@@ -215,7 +200,7 @@ async function handleExport() {
       maxPages: 50,
       options: { silentError: true }
     })
-    const rows = list.filter(row => matchKeyword(row))
+    const rows = list
     if (!exportXlsx(exportColumns, rows, '导出_用户反馈')) return
     ElMessage.success(`导出成功，共 ${rows.length} 条`)
   } catch (e) {

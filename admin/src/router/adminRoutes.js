@@ -26,6 +26,7 @@ export const adminChildren = [
   { path: 'room/rules', name: 'RulesConfig', component: () => import('@/views/Room/RulesConfig.vue'), meta: { title: '开放规则', icon: 'Setting', roles: roleGroups.superOnly, capability: 'rule_config', description: '配置开放时间、预约规则和审批策略' } },
 
   { path: 'account', name: 'AccountManage', component: () => import('@/views/Account/Index.vue'), meta: { title: '账号管理', icon: 'User', roles: roleGroups.superOnly, description: '管理宿生、导生管理员、辅导员和导生会会长团账号' } },
+  { path: 'account/app-settings', name: 'AppSettings', component: () => import('@/views/Account/AppSettings.vue'), meta: { title: '小程序信息', icon: 'Setting', roles: roleGroups.superOnly, description: '设置小程序和后台的显示名称' } },
   { path: 'credit/violations', name: 'CreditViolations', component: () => import('@/views/Credit/Violations.vue'), meta: { title: '违规记录', icon: 'WarningFilled', roles: roleGroups.allAdmins, description: '记录和追踪违规行为' } },
   { path: 'credit/blacklist', name: 'CreditBlacklist', component: () => import('@/views/Credit/Blacklist.vue'), meta: { title: '黑名单', icon: 'CircleCloseFilled', roles: roleGroups.counselorPlus, description: '处理受限和封禁宿生' } },
   { path: 'credit/config', name: 'CreditConfig', component: () => import('@/views/Credit/ScoreConfig.vue'), meta: { title: '信用配置', icon: 'SetUp', roles: roleGroups.superOnly, description: '配置信用分规则和阈值' } },
@@ -43,12 +44,12 @@ export const adminChildren = [
 
 export const navSections = [
   { key: 'today', title: '工作台', icon: 'DataBoard', children: ['Dashboard'] },
-  { key: 'reservation', title: '预约审核', icon: 'Calendar', children: ['CounselorPending', 'ReservationPending', 'ReservationGroups'] },
+  { key: 'reservation', title: '预约审核', icon: 'Calendar', children: ['CounselorPending', 'ReservationPending', 'ReservationGroups', 'PosterPending'] },
   { key: 'operations', title: '现场运营', icon: 'Monitor', children: ['Verification', 'CheckinManage', 'ReservationAll', 'ReadingRoomLogs', 'RoomMonitor'] },
   { key: 'space', title: '空间与规则', icon: 'OfficeBuilding', children: ['RoomManage', 'BuildingManage', 'SeatManage', 'RulesConfig', 'PosterPosition'] },
-  { key: 'governance', title: '宿生与信用', icon: 'UserFilled', children: ['CreditViolations', 'CreditBlacklist', 'AccountManage', 'CreditConfig'] },
+  { key: 'governance', title: '宿生与信用', icon: 'UserFilled', children: ['CreditViolations', 'CreditBlacklist', 'AccountManage', 'AppSettings', 'CreditConfig'] },
   { key: 'statistics', title: '数据报表', icon: 'TrendCharts', children: ['StatsOverview', 'StatsExport'] },
-  { key: 'content', title: '公告与反馈', icon: 'PictureFilled', children: ['PosterPending', 'Feedback', 'SystemAnnouncements'] },
+  { key: 'content', title: '公告与反馈', icon: 'PictureFilled', children: ['Feedback', 'SystemAnnouncements'] },
   { key: 'system', title: '系统运维', icon: 'Setting', children: ['SystemLogs', 'SystemBackup'] }
 ]
 

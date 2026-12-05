@@ -14,8 +14,8 @@
       </view>
 
       <view class="form-item">
-        <text class="form-label">组织</text>
-        <input class="form-input" placeholder="请输入组织名称" value="{{form.organization}}" bindinput="onOrganizationInput" />
+        <text class="form-label">发起方</text>
+        <input class="form-input" placeholder="请输入发起方名称" value="{{form.organization}}" bindinput="onOrganizationInput" />
       </view>
     </view>
 
@@ -29,12 +29,13 @@
 
       <view class="form-item">
         <text class="form-label">联系电话</text>
-        <input class="form-input" placeholder="请输入联系电话" type="number" value="{{form.contactPhone}}" bindinput="onContactPhoneInput" />
+          <input class="form-input" placeholder="请输入11位联系电话" type="number" maxlength="11" value="{{form.contactPhone}}" bindinput="onContactPhoneInput" />
       </view>
     </view>
 
     <view class="form-section">
       <text class="form-section-title">展示时间</text>
+      <view class="form-item"><text class="form-label">张贴位置</text><picker range="{{posterLocations}}" range-key="name" bindchange="onPositionChange"><text class="form-value">{{positionName || '请选择'}}</text></picker></view>
 
       <view class="form-item">
         <text class="form-label">开始日期</text>
@@ -54,11 +55,22 @@
     <view class="form-section">
       <text class="form-section-title">海报预览图</text>
 
-      <view class="image-upload" bindtap="onChooseImage">
-        <image class="upload-preview" wx:if="{{form.posterImage}}" src="{{form.posterImage}}" mode="aspectFill"></image>
-        <view class="upload-placeholder" wx:if="{{!form.posterImage}}">
+      <view class="image-upload" wx:if="{{!form.posterImage}}" bindtap="onChooseImage">
+        <view class="upload-placeholder">
           <text class="upload-icon">+</text>
           <text class="upload-text">上传海报</text>
+        </view>
+      </view>
+
+      <!-- 预览图按 80×60 比例缩略展示，单击放大查看 -->
+      <view class="poster-thumb-row" wx:else>
+        <image class="poster-thumb" src="{{posterPreview || form.posterImage}}" mode="aspectFill" catchtap="onPreviewPoster"></image>
+        <view class="poster-thumb-side">
+          <text class="poster-thumb-tip">点击缩略图可放大查看</text>
+          <view class="poster-thumb-actions">
+            <text class="poster-thumb-btn" catchtap="onPreviewPoster">放大</text>
+            <text class="poster-thumb-btn" catchtap="onChooseImage">重新选择</text>
+          </view>
         </view>
       </view>
     </view>

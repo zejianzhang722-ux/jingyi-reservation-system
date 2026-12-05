@@ -185,3 +185,31 @@
 .rules-btn-cancel{background:rgba(255,255,255,0.55);border:1rpx solid var(--glass-border);color:#666}
 .rules-btn-confirm{background:#0066CC;color:#fff}
 .rules-btn-disabled{background:#b0c4de;color:#fff}
+
+/* 弹窗内长文本不再溢出 */
+.rules-modal-body{box-sizing:border-box;overflow-x:hidden;padding-right:20rpx}
+.rules-modal-body .rule-section{max-width:100%;word-break:break-word}
+
+/* 无座位房间：整页时段卡片 */
+.slot-panel{display:flex;flex-direction:column;gap:16rpx;margin-top:8rpx}
+.slot-summary{display:flex;flex-direction:column;gap:8rpx;padding:24rpx;border-radius:20rpx;background:#fff;border:1rpx solid #e9eef5}
+.slot-summary-main{font-size:29rpx;font-weight:600;color:#1f2d3d}
+.slot-summary-sub{font-size:24rpx;color:#8a99a8}
+.slot-list{display:flex;flex-direction:column;gap:12rpx;padding-bottom:24rpx}
+.slot-item{display:flex;align-items:center;gap:18rpx;padding:24rpx;border-radius:18rpx;background:#fff;border:1rpx solid #e9eef5}
+.slot-bar{width:8rpx;align-self:stretch;border-radius:6rpx;background:#d9e2ec}
+.slot-main{flex:1;display:flex;flex-direction:column;gap:6rpx;min-width:0}
+.slot-time{font-size:29rpx;font-weight:600;color:#1f2d3d}
+.slot-desc{font-size:23rpx;color:#8a99a8}
+.slot-badge{font-size:22rpx;padding:6rpx 16rpx;border-radius:999rpx;background:#f2f5f9;color:#71808f;flex-shrink:0}
+.slot-free .slot-bar{background:#39b980}
+.slot-free .slot-badge{background:#e8f8f0;color:#1f9d63}
+.slot-mine .slot-bar{background:#2f7fd8}
+.slot-mine .slot-badge{background:#e9f2fd;color:#2f7fd8}
+.slot-busy .slot-bar{background:#e5593b}
+.slot-busy .slot-badge{background:#fdecea;color:#d9452a}
+.slot-past{opacity:.55}
+.slot-past .slot-bar{background:#c9d3dd}
+.slot-active{border-color:#2f7fd8;box-shadow:0 6rpx 18rpx rgba(47,127,216,.16)}
+
+.rules-modal-content{box-sizing:border-box;min-width:0;max-width:90vw}.rules-modal-body{width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden;padding:24rpx;flex-shrink:1}.rules-agree-text{flex:1;min-width:0;white-space:normal;word-break:break-all}

@@ -254,13 +254,13 @@ check('admin-profile 未登录目标正确', launched[0], '/pages/login/login')
 // 12) admin-profile.loadAdminInfo 的roleLabel 走 role-model 归一化
 storage.token = 't'
 var roleLabelCases = [
-  ['super_admin', '导生会会长团'],
-  ['superadmin', '导生会会长团'],
-  ['admin', '导生管理员'],
-  ['counselor', '书院辅导员'],
-  ['dorm_manager', '宿管'],
-  ['student', '管理员'],
-  ['', '管理员']
+  ['super_admin', '预约负责人'],
+  ['superadmin', '预约负责人'],
+  ['admin', '预约协助者'],
+  ['counselor', '专项审核人'],
+  ['dorm_manager', '现场协助者'],
+  ['student', '协助者'],
+  ['', '协助者']
 ]
 roleLabelCases.forEach(function (pair) {
   setRole(pair[0])

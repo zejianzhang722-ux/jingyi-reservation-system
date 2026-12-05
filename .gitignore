@@ -6,6 +6,7 @@ node_modules/
 # Build output
 dist/
 **/dist/
+**/dist-cloud/
 build/
 coverage/
 
@@ -48,6 +49,9 @@ Thumbs.db
 .artifacts/
 .cache/
 .codex-tools/
+.playwright-cli/
+admin/dist-api*/
+admin/dist-release/
 .tools/
 .trae/
 .workbuddy/
@@ -59,3 +63,4 @@ server/data/mock-verification-state.json
 server/data/mock-admin-notifications.json
 server/repro-check.js
 docs/screenshots/dorm-manager/preview-qr.txt
+miniapp/cloudfunctions/reservationApi/bootstrap.private.json

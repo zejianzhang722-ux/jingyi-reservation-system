@@ -112,3 +112,24 @@
   font-size: 32rpx;
   font-weight: bold;
 }
+
+/* 80×60 比例缩略预览 */
+.poster-thumb-row { display: flex; align-items: center; gap: 24rpx; }
+.poster-thumb {
+  width: 160rpx;
+  height: 120rpx;
+  border-radius: 12rpx;
+  background: #f0f3f7;
+  flex-shrink: 0;
+}
+.poster-thumb-side { flex: 1; display: flex; flex-direction: column; gap: 14rpx; min-width: 0; }
+.poster-thumb-tip { font-size: 23rpx; color: #8a99a8; }
+.poster-thumb-actions { display: flex; gap: 16rpx; }
+.poster-thumb-btn {
+  padding: 10rpx 24rpx;
+  font-size: 24rpx;
+  color: #2f7fd8;
+  border: 1rpx solid #b9d6f2;
+  border-radius: 999rpx;
+  background: #fff;
+}

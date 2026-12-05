@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:cloud": "node scripts/dev-cloud.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test:layout": "vitest run src/components/__tests__/Layout.spec.js"
@@ -16,6 +17,7 @@
     "dayjs": "^1.11.10",
     "echarts": "^5.5.0",
     "element-plus": "^2.6.1",
+    "exceljs": "^4.4.0",
     "pinia": "^2.1.7",
     "socket.io-client": "^4.7.5",
     "three": "^0.185.1",

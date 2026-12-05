@@ -3,7 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const root = path.resolve(__dirname, '..')
 const util = require('../miniapp/utils/util')
-assert.equal(util.getStatusText('counselor_pending'), '待辅导员审核')
+assert.equal(util.getStatusText('counselor_pending'), '待辅导员审批')
 assert.equal(util.getStatusText('checked_in'), '使用中')
 assert.equal(util.getStatusText('rejected'), '已拒绝')
 assert.equal(util.getStatusText('future_status'), '状态待确认')
@@ -43,8 +43,8 @@ assert.match(template, /item\.canViewVoucher/)
 // 角色中文名由 miniapp/utils/role-model.js 单一来源提供，页面不得各自硬编码。
 // PC 后台 admin/src/utils/adminRolePolicy.js 是另一套展示层，不在此约束范围内。
 const roleModelSource = fs.readFileSync(path.join(root, 'miniapp/utils/role-model.js'), 'utf8')
-assert.match(roleModelSource, /super_admin:\s*\{\s*label:\s*'导生会会长团'/, 'role-model 应提供 super_admin 展示名')
-assert.match(roleModelSource, /dorm_manager:\s*\{\s*label:\s*'宿管'/, 'role-model 应提供 dorm_manager 展示名')
+assert.match(roleModelSource, /super_admin:\s*\{\s*label:\s*'预约负责人'/, 'role-model 应提供 super_admin 展示名')
+assert.match(roleModelSource, /dorm_manager:\s*\{\s*label:\s*'现场协助者'/, 'role-model 应提供 dorm_manager 展示名')
 for (const file of ['miniapp/pages/admin-home/admin-home.js', 'miniapp/pages/admin-profile/admin-profile.js']) {
   assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /ROLE_NAMES\s*=\s*\{/, file + ' 不应自行维护 ROLE_NAMES 映射')
 }

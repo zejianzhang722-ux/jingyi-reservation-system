@@ -18,7 +18,7 @@ var statusLabelMap = {
   open: '\u5f00\u653e\u4e2d',
   closed: '\u5df2\u5173\u95ed',
   maintenance: '\u7ef4\u62a4\u4e2d',
-  counselor_only: '联系辅导员预约'
+  counselor_only: '联系预约负责人预约'
 }
 
 function fingerprintValue(value) {
@@ -29,8 +29,8 @@ Page({
   data: {
     list: [],
     visibleRooms: [], keyword: '', typeIndex: 0, statusIndex: 0,
-    typeOptions: [{key:'',label:'全部分类'},{key:'study',label:'自习室'},{key:'shared',label:'共享空间'},{key:'media',label:'影音室'},{key:'competition',label:'备赛间'},{key:'roadshow',label:'路演空间'},{key:'dance',label:'舞蹈室'},{key:'multi',label:'多功能厅'},{key:'reading',label:'阅览室'},{key:'study_center',label:'学业辅导'},{key:'career_center',label:'生涯咨询'},{key:'job_studio',label:'就业创业'},{key:'party_room',label:'党团活动室'},{key:'psychology_room',label:'心理咨询'},{key:'tutor',label:'团员模范岗'},{key:'mentor_room',label:'导师交流室'},{key:'innovation_workshop',label:'创新工坊'},{key:'national_defense_studio',label:'国防工作室'},{key:'data_room',label:'资料室'},{key:'other',label:'其他空间'}],
-    statusOptions: [{key:'',label:'全部状态'},{key:'open',label:'开放中'},{key:'closed',label:'已关闭'},{key:'maintenance',label:'维护中'},{key:'counselor_only',label:'联系辅导员预约'}],
+    typeOptions: [{key:'',label:'全部分类'},{key:'study',label:'自习室'},{key:'shared',label:'共享空间'},{key:'media',label:'影音室'},{key:'competition',label:'备赛间'},{key:'roadshow',label:'路演空间'},{key:'dance',label:'舞蹈室'},{key:'multi',label:'多功能厅'},{key:'reading',label:'阅览室'},{key:'study_center',label:'学习交流'},{key:'career_center',label:'生涯咨询'},{key:'job_studio',label:'创作实践'},{key:'party_room',label:'活动室'},{key:'psychology_room',label:'心理咨询'},{key:'tutor',label:'交流实践室'},{key:'mentor_room',label:'交流室'},{key:'innovation_workshop',label:'创新工坊'},{key:'national_defense_studio',label:'主题工作室'},{key:'data_room',label:'资料室'},{key:'other',label:'其他空间'}],
+    statusOptions: [{key:'',label:'全部状态'},{key:'open',label:'开放中'},{key:'closed',label:'已关闭'},{key:'maintenance',label:'维护中'},{key:'counselor_only',label:'联系预约负责人预约'}],
     filterType: '',
     filterStatus: '',
     filterStatusLabel: '',
@@ -45,15 +45,15 @@ Page({
       dance_room: '舞蹈室',
       multi_purpose_hall: '多功能厅',
       reading_room: '阅览室',
-      study_center: '学业辅导',
+      study_center: '学习交流',
       career_center: '生涯咨询',
-      job_studio: '就业创业',
-      party_room: '党团活动',
+      job_studio: '创作实践',
+      party_room: '活动空间',
       psychology_room: '心理咨询',
-      tutor: '团员模范岗', mentor_room: '导师交流室', innovation_workshop: '创新工坊', national_defense_studio: '国防工作室', data_room: '资料室',
+      tutor: '交流实践室', mentor_room: '交流室', innovation_workshop: '创新工坊', national_defense_studio: '主题工作室', data_room: '资料室',
       other: '其他'
     },
-    statusMap: { open: '开放中', closed: '已关闭', maintenance: '维护中', counselor_only: '联系辅导员预约' }
+    statusMap: { open: '开放中', closed: '已关闭', maintenance: '维护中', counselor_only: '联系预约负责人预约' }
   },
 
   onLoad: function (options) {

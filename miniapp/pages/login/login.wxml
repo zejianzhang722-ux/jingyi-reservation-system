@@ -17,13 +17,17 @@
         <image class="brand-logo" src="/images/brand/jingyi-glass-logo.png" mode="aspectFit" />
         <view class="logo-sheen"></view>
       </view>
-      <text class="brand-title">敬一书院</text>
-      <text class="brand-subtitle">功能房预约平台</text>
+      <text class="brand-title">{{appName}}</text>
+      <text class="brand-subtitle">功能房预约应用</text>
       <view class="brand-divider"><view></view></view>
       <text class="brand-desc">让每一处空间，都恰逢所需</text>
     </view>
 
     <view class="login-card">
+      <view class="notice-return" wx:if="{{noticeLabel}}">
+        <text>验证管理员身份后，将自动返回：{{noticeLabel}}</text>
+        <view bindtap="onCancelNotice">取消切换，返回当前身份</view>
+      </view>
       <view class="card-head">
         <view>
           <text class="card-eyebrow">WELCOME BACK</text>
@@ -41,50 +45,58 @@
           <text>学生登录</text>
         </view>
         <view class="tab-item {{loginMode === 'admin' ? 'tab-active' : ''}}" bindtap="switchMode" data-mode="admin">
-          <text>管理员登录</text>
+          <text>协助者登录</text>
         </view>
       </view>
 
+      <form bindsubmit="onLogin" report-submit="false">
       <view class="form-section" wx:if="{{loginMode === 'student'}}">
         <view class="field-shell">
           <text class="field-label">学号</text>
           <view class="input-group">
             <view class="input-icon input-icon-user"></view>
-            <input class="form-input" type="number" placeholder="请输入 9–10 位学号" value="{{studentId}}" bindinput="onStudentIdInput" placeholder-style="color:rgba(182,207,220,.45)" />
+            <input class="form-input" type="number" placeholder="请输入 9–10 位学号" value="{{studentId}}" bindinput="onStudentIdInput" confirm-type="next" cursor-spacing="140" placeholder-style="color:#78939b" />
           </view>
         </view>
         <view class="field-shell">
           <text class="field-label">一卡通卡号</text>
           <view class="input-group">
             <view class="input-icon input-icon-card"></view>
-            <input class="form-input" type="number" password="true" placeholder="请输入 6 位卡号" value="{{cardNo}}" bindinput="onCardNoInput" placeholder-style="color:rgba(182,207,220,.45)" />
+            <input class="form-input" type="number" password="{{!showCardNo}}" placeholder="请输入 6 位卡号" value="{{cardNo}}" bindinput="onCardNoInput" confirm-type="done" cursor-spacing="140" bindconfirm="onLogin" placeholder-style="color:#78939b" />
+            <view class="pwd-toggle" catchtap="toggleCardNo">
+              <view class="pwd-eye {{showCardNo ? 'pwd-eye-open' : 'pwd-eye-closed'}}"></view>
+            </view>
           </view>
         </view>
       </view>
 
       <view class="form-section" wx:if="{{loginMode === 'admin'}}">
         <view class="field-shell">
-          <text class="field-label">管理员账号</text>
+          <text class="field-label">协助者账号</text>
           <view class="input-group">
             <view class="input-icon input-icon-user"></view>
-            <input class="form-input" type="text" placeholder="请输入管理员账号" value="{{username}}" bindinput="onUsernameInput" placeholder-style="color:rgba(182,207,220,.45)" />
+            <input class="form-input" type="text" placeholder="请输入协助者账号" value="{{username}}" bindinput="onUsernameInput" confirm-type="next" cursor-spacing="140" placeholder-style="color:#78939b" />
           </view>
         </view>
         <view class="field-shell">
           <text class="field-label">登录密码</text>
           <view class="input-group">
             <view class="input-icon input-icon-lock"></view>
-            <input class="form-input" type="text" password="true" placeholder="请输入密码" value="{{password}}" bindinput="onPasswordInput" placeholder-style="color:rgba(182,207,220,.45)" />
+            <input class="form-input" type="text" password="{{!showPassword}}" placeholder="请输入密码" value="{{password}}" bindinput="onPasswordInput" confirm-type="done" cursor-spacing="140" bindconfirm="onLogin" placeholder-style="color:#78939b" />
+            <view class="pwd-toggle" catchtap="togglePassword">
+              <view class="pwd-eye {{showPassword ? 'pwd-eye-open' : 'pwd-eye-closed'}}"></view>
+            </view>
           </view>
         </view>
       </view>
 
       <view class="action-section">
-        <button class="login-btn" bindtap="onLogin" loading="{{submitting}}" disabled="{{submitting}}">
-          <text wx:if="{{!submitting}}">{{loginMode === 'student' ? '进入预约平台' : '进入管理后台'}}</text>
+        <button class="login-btn" form-type="submit" loading="{{submitting}}" disabled="{{submitting}}">
+          <text wx:if="{{!submitting}}">{{loginMode === 'student' ? '查看可约空间' : '进入协助页面'}}</text>
           <text wx:else>正在验证身份...</text>
         </button>
       </view>
+      </form>
 
       <view class="trust-row">
         <view class="trust-item"><view class="trust-mark"></view><text>统一身份认证</text></view>
@@ -94,7 +106,7 @@
     </view>
 
     <view class="footer-text">
-      <text>首次使用？请前往书院前台绑定一卡通</text>
+      <text>首次使用？请前往预约点绑定一卡通</text>
       <text class="footer-version">JY SPACE SERVICE</text>
     </view>
   </view>

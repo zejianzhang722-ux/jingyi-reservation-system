@@ -1,6 +1,7 @@
 var dialog = require('../../utils/dialog')
 var request = require('../../utils/request')
 var auth = require('../../utils/auth')
+var timeFormat = require('../../utils/time-format')
 var adminPolicy = require('../../utils/admin-policy')
 
 var violationTab = { key: 'violations', name: '违规记录' }
@@ -110,7 +111,8 @@ Page({
     return request.get('/credit/violations', { page: this.data.page, pageSize: 20, keyword: this.data.keyword, type: this.data.violationOptions[this.data.filterIndex].key }, { silent: true }).then(function (data) {
       if (!that.canApplyRead(requestVersion, 'violationView')) return
       var list = Array.isArray(data) ? data : (data.list || [])
-      that.setData({ violations: that.data.page > 1 ? that.data.violations.concat(list) : list, loading: false, total: Number(data.total || list.length), hasMore: list.length === 20 }); that.filterRecords()
+      var normalized = list.map(function (row) { return Object.assign({}, row, { timeText: timeFormat.datetime(row.created_at || row.createdAt) }) })
+      that.setData({ violations: that.data.page > 1 ? that.data.violations.concat(normalized) : normalized, loading: false, total: Number(data.total || list.length), hasMore: list.length === 20 }); that.filterRecords()
     }).catch(function () {
       if (!that.canApplyRead(requestVersion, 'violationView')) return
       that.setData({ violations: [], filteredViolations: [], loading: false })
@@ -173,8 +175,8 @@ Page({
     return request.get('/credit/students/' + id).then(function(data) {
       if (!that.ensureBlacklistAction()) return;
       var student = data.student, permission = data.bookingPermission;
-      dialog.show(that, { title: '宿生信用详情', showCancel: false, confirmText: '关闭', sections: [
-        { title: (student.real_name || '宿生') + ' · ' + student.student_id, items: ['当前信用分：' + student.credit_score, '预约权限：' + (permission.advanceDays ? '可提前' + permission.advanceDays + '天' : '仅当天') + '，每天同类功能房' + permission.dailyLimit + '次', '允许时段：' + (permission.startTime ? permission.startTime + '–' + permission.endTime : '房间开放时间'), '信用分不影响登录'] },
+      dialog.show(that, { title: '预约者信用详情', showCancel: false, confirmText: '关闭', sections: [
+        { title: (student.real_name || '预约者') + ' · ' + student.student_id, items: ['当前信用分：' + student.credit_score, '预约权限：' + (permission.advanceDays ? '可提前' + permission.advanceDays + '天' : '仅当天') + '，每天同类功能房' + permission.dailyLimit + '次', '允许时段：' + (permission.startTime ? permission.startTime + '–' + permission.endTime : '房间开放时间'), '信用分不影响登录'] },
         { title: '最近信用记录', items: data.logs.length ? data.logs.map(function(log) { return String(log.created_at).slice(0,10) + ' · ' + log.description + ' · ' + (Number(log.score_change) > 0 ? '+' : '') + log.score_change + '分' }) : ['暂无信用记录'] }
       ] });
     });
@@ -184,7 +186,7 @@ Page({
     var that = this, id = e.currentTarget.dataset.id;
     var row = this.data.blacklist.find(function(item) { return String(item.id) === String(id) });
     dialog.show(this, { title: '设置信用与预约权限', content: '按信用分区间调整预约日期、次数和时段，不限制登录。', confirmText: '保存设置', fields: [
-      { key: 'studentId', label: '宿生学号', value: row ? row.student_id : '', placeholder: '输入学号查找宿生', required: true },
+      { key: 'studentId', label: '学号', value: row ? row.student_id : '', placeholder: '输入学号查找预约者', required: true },
       { key: 'score', label: '目标信用分', type: 'number', min: 0, max: 120, value: row ? row.credit_score : '', required: true },
       { key: 'reason', label: '调整原因', placeholder: '例如：核实违规后调整', required: true }
     ], success: function(result) {

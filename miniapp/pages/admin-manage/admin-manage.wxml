@@ -1,7 +1,7 @@
-<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
+<view class="container {{reducedMotion ? 'motion-reduced' : ''}} motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
   <view class="manage-header">
     <text class="manage-title">管理中心</text>
-    <text class="manage-subtitle">集中处理审核、空间、宿生与运营事务</text>
+    <text class="manage-subtitle">集中处理审核、空间、预约者与日常事务</text>
   </view>
 
   <view class="menu-section" wx:for="{{groups}}" wx:key="title">

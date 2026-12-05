@@ -3,12 +3,12 @@
   <view wx:if="{{error && section !== 'scan'}}" class="warning">{{error}}</view>
   <view wx:if="{{section === 'home' || section === 'reservations'}}" class="summary-grid"><view><text>{{section === 'home' ? '今日预约' : '所选日期'}}</text><text class="stat">{{summary.total}}</text></view><view class="wait"><text>待签到</text><text class="stat">{{summary.waiting}}</text></view><view class="present"><text>使用中</text><text class="stat">{{summary.checkedIn}}</text></view><view><text>已完成</text><text class="stat">{{summary.finished}}</text></view></view>
   <view wx:if="{{section === 'home'}}" class="navigation">
-    <button id="nav-scan" class="nav-scan" data-section="scan" bindtap="openSection"><text>扫码办理签到</text><text class="nav-description">现场核对宿生身份，确认后完成签到 →</text></button>
+    <button id="nav-scan" class="nav-scan" data-section="scan" bindtap="openSection"><text>扫码办理签到</text><text class="nav-description">现场核对预约者身份，确认后完成签到 →</text></button>
     <button id="nav-reservations" data-section="reservations" bindtap="openSection"><text>预约查询</text><text class="nav-description">查看房间、时间、预约人和使用人数 →</text></button>
     <button id="nav-spaces" data-section="spaces" bindtap="openSection"><text>空间监控</text><text class="nav-description">查看现在各房间的使用状态，便于巡房 →</text></button>
     <button id="nav-records" data-section="records" bindtap="openSection"><text>签到记录</text><text class="nav-description">查询签到结果、异常与上级处理情况 →</text></button>
     <view wx:if="{{reservationError}}" class="warning">{{reservationError}}</view>
-    <view class="help">需要协助时，请联系书院导生会会长团。</view>
+    <view class="help">需要协助时，请联系预约负责人。</view>
   </view>
   <view wx:if="{{section === 'spaces'}}" class="card">
     <text class="subtitle">当前空间状态</text><text class="hint">更新时间：{{spaceUpdatedAt || '加载中'}} · 每15秒更新</text>
@@ -17,7 +17,7 @@
     <view wx:if="{{spaceError}}" class="warning">{{spaceError}} · 当前显示可能是上次状态，请勿仅据此开门。</view>
     <view wx:for="{{spaces}}" wx:key="id" class="reservation-item {{item.state === 'in_use' ? 'checked_in' : 'approved'}}">
       <text class="room">{{item.name}}</text><text>{{item.location}} · {{item.capacity}}人容量</text><text class="space-status">{{item.label}}</text>
-      <view wx:if="{{item.requiresInspection}}" class="warning">使用安排存在异常，请巡房核对并联系书院导生会会长团。</view>
+      <view wx:if="{{item.requiresInspection}}" class="warning">使用安排存在异常，请巡房核对并联系预约负责人。</view>
       <view wx:for="{{item.current}}" wx:for-item="booking" wx:key="id" class="current-booking"><text>预约 #{{booking.id}} · {{booking.name}}</text><text>{{booking.studentId}} · {{booking.participants}}人</text><text class="time">{{booking.startTime}} — {{booking.endTime}}</text><text>{{booking.purpose}}</text></view>
       <text wx:if="{{item.next}}" class="hint">下一场：{{item.next.startTime}} — {{item.next.endTime}} · {{item.next.name}} · {{item.next.participants}}人</text>
     </view>
@@ -33,8 +33,8 @@
     <view class="pagination"><button size="mini" bindtap="previousReservations" disabled="{{reservationPage <= 1}}">上一页</button><text>{{reservationPage}} 页 · {{reservationTotal}}条</text><button size="mini" bindtap="nextReservations" disabled="{{reservationPage * 6 >= reservationTotal}}">下一页</button></view>
   </view>
   <view wx:if="{{section === 'scan'}}" class="card" id="scan-panel">
-    <button id="scan-trigger" type="primary" bindtap="scan" disabled="{{busy || uncertain}}">扫描宿生动态预约码</button>
-    <text class="hint">请让宿生打开预约详情中的最新动态预约码。可在预约开始前15分钟至开始后15分钟内办理签到。</text>
+    <button id="scan-trigger" type="primary" bindtap="scan" disabled="{{busy || uncertain}}">扫描预约者动态预约码</button>
+    <text class="hint">请让预约者打开预约详情中的最新动态预约码。可在预约开始前15分钟至开始后15分钟内办理签到。</text>
     <view wx:if="{{error}}" class="warning">{{error}}</view>
     <view wx:if="{{result}}">
       <view class="message {{result.checkedIn ? 'success' : ''}}"><text class="subtitle">{{result.checkedIn ? '已签到 · 核对信息后开门' : result.message}}</text><text wx:if="{{result.checkedIn}}" class="hint">请按下方信息核对房间与使用时段，再现场开门。</text></view>
@@ -51,7 +51,7 @@
   <view wx:if="{{section === 'records'}}" class="card"><text class="subtitle">核验记录与异常跟进</text>
     <picker range="{{outcomes}}" value="{{outcomeIndex}}" bindchange="filter"><view class="filter">结果：{{outcomes[outcomeIndex]}} ▾</view></picker>
     <input value="{{reservationId}}" data-field="reservationId" bindinput="input" type="number" placeholder="按预约编号查询" /><button size="mini" bindtap="search">查询 / 刷新</button>
-    <view wx:for="{{records}}" wx:key="id" class="record"><view>{{item.label}} · 预约 {{item.reservationId || '—'}}</view><text>{{item.createdAt}}</text><text>{{item.note || item.result.message}}</text><text wx:if="{{item.resolution}}">处理：{{item.resolution}}</text><button wx:if="{{canResolve && item.needsResolve}}" size="mini" data-id="{{item.id}}" bindtap="resolve">填写处理结果</button><text wx:elif="{{item.needsResolve}}">联系书院导生会会长团处理</text></view>
+    <view wx:for="{{records}}" wx:key="id" class="record"><view>{{item.label}} · 预约 {{item.reservationId || '—'}}</view><text>{{item.createdAt}}</text><text>{{item.note || item.result.message}}</text><text wx:if="{{item.resolution}}">处理：{{item.resolution}}</text><button wx:if="{{canResolve && item.needsResolve}}" size="mini" data-id="{{item.id}}" bindtap="resolve">填写处理结果</button><text wx:elif="{{item.needsResolve}}">联系预约负责人处理</text></view>
     <view wx:if="{{!records.length}}" class="filter">暂无符合条件的记录</view>
     <view class="pagination"><button size="mini" bindtap="previous" disabled="{{page <= 1}}">上一页</button><text>第 {{page}} 页 · {{total}} 条</text><button size="mini" bindtap="next" disabled="{{page * 20 >= total}}">下一页</button></view>
   </view><button wx:if="{{section === 'home'}}" bindtap="logout">退出登录</button>

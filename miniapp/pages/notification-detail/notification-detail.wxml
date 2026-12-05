@@ -1,0 +1,28 @@
+<view class="container">
+  <view wx:if="{{loading}}" class="hint">加载中...</view>
+  <view wx:elif="{{!message}}" class="hint"><text>{{loadError || '消息不存在或已删除'}}</text><button wx:if="{{loadError}}" class="ui-btn ui-btn-ghost" bindtap="onRetry">重新加载</button></view>
+  <view wx:else class="card">
+    <text class="title">{{message.title}}</text>
+    <text class="time">{{message.timeText}}</text>
+    <view class="divider"></view>
+    <text class="content">{{message.content}}</text>
+    <view class="detail-card" wx:if="{{reservation}}">
+      <view class="detail-row"><text class="detail-label">预约人</text><text class="detail-value">{{reservation.userName || '本人'}}{{reservation.studentId ? '（' + reservation.studentId + '）' : ''}}</text></view>
+      <view class="detail-row"><text class="detail-label">使用地点</text><text class="detail-value">{{reservation.roomName}}</text></view>
+      <view class="detail-row"><text class="detail-label">日期</text><text class="detail-value">{{reservation.date}}</text></view>
+      <view class="detail-row"><text class="detail-label">时间段</text><text class="detail-value">{{reservation.period}}</text></view>
+      <view class="detail-row"><text class="detail-label">状态</text><text class="detail-value">{{reservation.statusText}}</text></view>
+      <view class="detail-row" wx:if="{{reservation.purpose}}"><text class="detail-label">用途</text><text class="detail-value">{{reservation.purpose}}</text></view>
+    </view>
+
+    <view class="detail-card" wx:if="{{linked}}">
+      <text class="title">{{linked.title}} · {{linked.status}}</text>
+      <view class="detail-row" wx:for="{{linked.rows}}" wx:key="label"><text class="detail-label">{{item.label}}</text><text class="detail-value">{{item.value}}</text></view>
+      <image wx:if="{{linked.image}}" src="{{linked.image}}" mode="widthFix" style="width:100%" bindtap="onPreviewLinked" />
+    </view>
+    <view wx:if="{{linkedError}}" class="detail-card"><text>{{linkedError}}</text><button class="ui-btn ui-btn-ghost" bindtap="loadLinked">重新加载申请</button></view>
+    <view class="action" wx:if="{{reservation || (isAdmin && (message.data.posterId || message.data.feedbackId)) || message.targetUrl}}" bindtap="onGoDetail">
+      {{reservation ? (isAdmin ? '前往审核' : '查看完整预约详情') : (isAdmin ? '前往处理' : '查看详情')}}
+    </view>
+  </view>
+</view>

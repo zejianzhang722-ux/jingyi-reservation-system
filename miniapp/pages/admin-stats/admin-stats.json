@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "数据统计"
+  "navigationBarTitleText": "数据统计",
+  "usingComponents": {
+    "mini-chart": "/components/mini-chart/mini-chart"
+  }
 }

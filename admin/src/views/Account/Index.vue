@@ -33,13 +33,35 @@
         <el-select v-if="activeTab === 'manager'" v-model="filters.role" placeholder="角色筛选" clearable style="width: 180px" @change="onSearch">
           <el-option label="导生会会长团" value="super_admin" />
           <el-option label="导生管理员" value="admin" />
-          <el-option label="辅导员" value="counselor" />
+          <el-option label="辅导员" value="counselor" /><el-option label="宿管" value="dorm_manager" />
         </el-select>
       </ListToolbar>
 
-      <el-table :data="tableData" v-loading="loading" stripe class="account-table">
-        <el-table-column prop="username" :label="activeTab === 'student' ? '学号' : '账号'" width="150" />
-        <el-table-column prop="realName" label="姓名" width="140" />
+      <div v-if="activeTab === 'student'" class="batch-toolbar">
+        <span>已选择 {{ selectedRows.length }} 个</span>
+        <el-button :disabled="!selectedRows.length || actionSubmitting || loading" @click="handleBatchAction('enable')">批量启用</el-button>
+        <el-button type="warning" :disabled="!selectedRows.length || actionSubmitting || loading" @click="handleBatchAction('disable')">批量停用</el-button>
+        <el-button type="danger" :disabled="!selectedRows.length || actionSubmitting || loading" @click="handleBatchAction('archive')">批量删除</el-button>
+      </div>
+      <el-alert v-if="batchResult" :title="`批量处理结果：成功 ${batchResult.successCount || 0} 个，失败 ${batchResult.failCount || 0} 个`" :type="batchFailures.length ? 'warning' : 'success'" show-icon @close="batchResult = null" />
+      <div v-if="batchFailures.length" class="import-failures">
+        <div v-for="failure in batchFailures" :key="failure.id" class="failure-row"><span>{{ failure.username }}</span><span>{{ failure.id }}</span><span>{{ failure.reason || '处理失败，请重试' }}</span></div>
+      </div>
+      <admin-data-table :table-key="'account.'+activeTab" :default-columns="activeTab === 'student' ? ['username','realName','creditScore','status','buildingName','createdAt'] : []" remote-source="/admin/accounts" :reload="onSearch" ref="tableRef" :data="tableData" v-loading="loading" stripe class="account-table" row-key="id" @selection-change="selectedRows = $event">
+        <el-table-column v-if="activeTab === 'student'" type="selection" width="48" :selectable="canSelectAccount" />
+        <template v-if="activeTab === 'student'">
+          <el-table-column v-for="column in studentColumns" :key="column.key" :prop="column.key" :label="column.header" :min-width="column.width" show-overflow-tooltip>
+            <template #default="{row}">
+              <el-tag v-if="column.key === 'status'" :type="statusMap[row.status]?.type || 'info'" size="small">{{ statusMap[row.status]?.label || '状态待确认' }}</el-tag>
+              <span v-else-if="column.key === 'creditScore'" :class="['credit-score',{danger:Number(row.creditScore)<60}]">{{ row.creditScore ?? '-' }}</span>
+              <span v-else-if="column.key === 'createdAt'">{{ formatAccountTime(row.createdAt) }}</span>
+              <span v-else-if="column.key === 'gender'">{{ ({male:'男',female:'女'})[row.gender] || '未填写' }}</span>
+              <span v-else>{{ row[column.key] || (column.key === 'buildingName' ? '未分配' : '-') }}</span>
+            </template>
+          </el-table-column>
+        </template>
+        <el-table-column v-if="activeTab === 'manager'" prop="username" label="账号" width="150" :formatter="$formatAdminCell" />
+        <el-table-column v-if="activeTab === 'manager'" prop="realName" label="姓名" width="140" :formatter="$formatAdminCell" />
         <el-table-column v-if="activeTab === 'manager'" prop="role" label="角色" width="150">
           <template #default="{ row }">
             <el-tag :type="roleMap[row.role]?.type || 'info'" size="small">{{ roleMap[row.role]?.label || '角色待确认' }}</el-tag>
@@ -48,38 +70,33 @@
         <el-table-column v-if="activeTab === 'manager'" prop="phone" label="联系电话" width="140">
           <template #default="{ row }">{{ row.phone || '-' }}</template>
         </el-table-column>
-        <el-table-column v-if="activeTab === 'student'" prop="creditScore" label="信用分" width="100">
-          <template #default="{ row }">
-            <span :class="['credit-score', { danger: Number(row.creditScore) < 60 }]">{{ row.creditScore ?? '-' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="110">
+        <el-table-column v-if="activeTab === 'manager'" prop="status" label="状态" width="110">
           <template #default="{ row }">
             <el-tag :type="statusMap[row.status]?.type || 'info'" size="small">{{ statusMap[row.status]?.label || '状态待确认' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="activeTab === 'student' ? '所属楼栋' : '管理范围'" width="140">
+        <el-table-column prop="buildingName" v-if="activeTab === 'manager'" label="管理范围" width="140">
           <template #default="{ row }">{{ activeTab === 'student' ? (row.buildingName || '未分配') : (row.scopeLabel || '待设置') }}</template>
         </el-table-column>
         <el-table-column v-if="activeTab === 'manager'" prop="lastLoginAt" label="最近登录" min-width="170" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.lastLoginAt || '暂无记录' }}</template>
+          <template #default="{ row }">{{ formatAccountTime(row.lastLoginAt) }}</template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" min-width="170" show-overflow-tooltip />
-        <el-table-column label="操作" width="190" fixed="right">
+        <el-table-column v-if="activeTab === 'manager'" prop="createdAt" label="创建时间" min-width="170" show-overflow-tooltip><template #default="{row}">{{ formatAccountTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" size="small" link @click="handleEdit(row)">编辑</el-button>
-            <el-tag v-if="isCurrentAccount(row)" type="info" size="small">当前账号</el-tag>
-            <el-button
-              v-else
-              type="danger"
-              size="small"
-              link
-              @click="handleDelete(row)"
-              :disabled="actionSubmitting || row.role === 'super_admin'"
-            >停用</el-button>
+            <el-button v-if="row.status === 'deleted'" type="primary" size="small" link :disabled="actionSubmitting" @click="handleAccountAction(row, 'restore')">恢复账号</el-button>
+            <template v-else>
+              <el-button type="primary" size="small" link :disabled="actionSubmitting" @click="handleEdit(row)">编辑</el-button>
+              <el-tag v-if="isCurrentAccount(row)" type="info" size="small">当前账号</el-tag>
+              <template v-else>
+                <el-button v-if="['disabled', 'inactive', 'banned'].includes(row.status)" type="success" size="small" link :disabled="actionSubmitting" @click="handleAccountAction(row, 'enable')">启用</el-button>
+                <el-button v-else type="warning" size="small" link :disabled="actionSubmitting || row.role === 'super_admin'" @click="handleAccountAction(row, 'disable')">停用</el-button>
+                <el-button type="danger" size="small" link :disabled="actionSubmitting || row.role === 'super_admin'" @click="handleAccountAction(row, 'archive')">删除</el-button>
+              </template>
+            </template>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
 
       <div class="pagination-wrap">
         <el-pagination
@@ -94,7 +111,8 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑账号' : '新增账号'" width="520px" @close="resetForm">
+
+    <el-dialog append-to-body v-model="dialogVisible" :title="isEdit ? '编辑账号' : '新增账号'" width="520px" @close="resetForm">
       <el-alert
         :title="activeTab === 'student' ? '请使用宿生学号和一卡通号创建账号，并确认所属楼栋。' : '请根据实际职责选择管理角色和管理范围。'"
         type="info"
@@ -104,8 +122,10 @@
       />
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item :label="activeTab === 'student' ? '学号' : '账号'" prop="username">
-          <el-input v-model="form.username" :placeholder="activeTab === 'student' ? '请输入宿生学号' : '请输入管理账号'" :disabled="isEdit" />
+          <el-input v-model="form.username" maxlength="80" :placeholder="activeTab === 'student' ? '请输入宿生学号' : '请输入管理账号'" :disabled="isEditingCurrentAccount" />
         </el-form-item>
+        <el-form-item label="性别"><el-select v-model="form.gender" clearable :value-on-clear="''" placeholder="未填写" style="width: 100%"><el-option label="男" value="male" /><el-option label="女" value="female" /></el-select></el-form-item>
+        <el-form-item v-for="field in profileFields.filter(field => field.key !== 'gender')" :key="field.key" :label="field.header"><el-input v-model="form[field.key]" :maxlength="field.key === 'email' ? 120 : field.key === 'phone' ? 20 : 100" :placeholder="`请输入${field.header}`" /></el-form-item>
         <el-form-item label="真实姓名" prop="realName">
           <el-input v-model="form.realName" placeholder="请输入真实姓名" />
         </el-form-item>
@@ -142,7 +162,15 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="importDialogVisible" :title="activeTab === 'student' ? '导入宿生账号' : '导入管理账号'" width="620px">
+    <el-dialog append-to-body v-model="exportDialogVisible" title="选择导出字段" width="620px" :close-on-click-modal="!exportLoading">
+      <p>导出当前筛选条件下的全部账号，请至少选择一个字段。</p>
+      <el-checkbox-group v-model="selectedExportFields" class="field-picker"><el-checkbox v-for="field in exportColumns" :key="field.key" :value="field.key">{{ field.header }}</el-checkbox></el-checkbox-group>
+      <template #footer><el-button :disabled="exportLoading" @click="exportDialogVisible = false">取消</el-button><el-button type="primary" :loading="exportLoading" @click="doExport">导出全部筛选结果</el-button></template>
+    </el-dialog>
+    <el-dialog append-to-body v-model="importDialogVisible" :title="activeTab === 'student' ? '导入宿生账号' : '导入管理账号'" width="620px">
+      <p>选择需要导入的字段；必填字段不可取消。每次最多100个账号。</p>
+      <el-checkbox-group v-model="selectedImportFields" class="field-picker" :disabled="importLoading || !!importResult"><el-checkbox v-for="field in importFields" :key="field.key" :value="field.key" :disabled="field.required">{{ field.header }}{{ field.required ? '（必填）' : '' }}</el-checkbox></el-checkbox-group>
+      <el-button class="reselect-button" @click="downloadImportTemplate">下载所选字段模板</el-button>
       <el-upload ref="uploadRef" action="" :auto-upload="false" :on-change="handleFileChange" :on-remove="handleFileRemove" accept=".xlsx,.xls" :limit="1">
         <el-button type="primary">选择Excel文件</el-button>
         <template #tip>
@@ -181,8 +209,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
-import { getList, create, update, remove, saveRows } from '@/api/account'
+import { ref, reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { getList, create, update, remove, archive, restore, saveRows, batchAction } from '@/api/account'
 import { getBuildings } from '@/api/room'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/store/user'
@@ -190,9 +218,12 @@ import PageShell from '@/components/admin/PageShell.vue'
 import ListToolbar from '@/components/admin/ListToolbar.vue'
 import { createActionLock, runLockedConfirmedAction } from '@/utils/approvalState'
 import { createLatestRequest } from '@/utils/latestRequest'
-import { normalizeAccountImportRows, readAccountImportWorkbook } from '@/utils/accountImport'
 import { exportXlsx, fetchAllPages } from '@/utils/exportXlsx'
+import { profileFields, emptyProfile, accountImportFields, accountExportFields, normalizeSelectedAccountRows, createAccountTemplate, readAccountSpreadsheet } from '@/utils/accountSpreadsheet'
+import { downloadImportWorkbook } from '@/utils/importTemplate'
+import { studentColumns } from '@/utils/accountColumns'
 
+function formatAccountTime(value){if(!value)return '暂无记录';const text=String(value);const date=new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(text)?text:text.replace(' ','T')+'+08:00');return isFinite(date.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date):'暂无记录'}
 const userStore = useUserStore()
 const currentRole = computed(() => userStore.userInfo?.role || 'admin')
 const activeTab = ref('student')
@@ -215,7 +246,7 @@ const importFailures = computed(() => (importResult.value?.results || []).filter
 
 const filters = reactive({ keyword: '', role: '', status: '' })
 const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
-const form = reactive({ id: null, username: '', realName: '', password: '', role: 'student', scopeType: 'global', buildingId: null })
+const form = reactive({ ...emptyProfile(), id: null, username: '', realName: '', password: '', phone: '', role: 'student', scopeType: 'global', buildingId: null })
 const isEditingCurrentAccount = computed(() => isEdit.value && String(form.id) === `admin-${userStore.userInfo?.id}`)
 
 const roleMap = {
@@ -227,6 +258,7 @@ const roleMap = {
 }
 
 const statusMap = {
+  deleted: { label: '已删除', type: 'info' },
   active: { label: '正常', type: 'success' },
   disabled: { label: '停用', type: 'danger' },
   inactive: { label: '停用', type: 'danger' },
@@ -251,7 +283,8 @@ const roleOptions = computed(() => {
 const statusOptions = computed(() => {
   const options = [
     { label: '正常', value: 'active' },
-    { label: '停用/封禁', value: 'disabled' }
+    { label: '停用/封禁', value: 'inactive' },
+    { label: '回收站', value: 'deleted' }
   ]
   if (activeTab.value === 'student') options.push({ label: '预约受限', value: 'restricted' })
   return options
@@ -260,37 +293,45 @@ const statusOptions = computed(() => {
 // 导出文件名随当前 Tab 切换，避免宿生/管理两类数据混在一个文件名下。
 const exportFileName = computed(() => (activeTab.value === 'manager' ? '导出_管理账号' : '导出_宿生账号'))
 
-/**
- * 导出列随当前 Tab 切换：宿生看学号/信用分/所属楼栋，管理看账号/角色/联系电话/管理范围。
- * R-14：全部字段取自后端 /admin/accounts 出口已按请求者身份脱敏后的行
- *（accountController.getAccounts → privacyAuditService.maskRowsForRequest），
- * 与表格展示字段完全一致，不做任何解掩码或 PII 拼接。
- */
-const exportColumns = computed(() => {
-  if (activeTab.value === 'manager') {
-    return [
-      { header: '账号', key: 'username', width: 18 },
-      { header: '姓名', key: 'realName' },
-      { header: '角色', formatter: row => roleMap[row.role]?.label || '角色待确认' },
-      { header: '联系电话', formatter: row => row.phone || '-' },
-      { header: '状态', formatter: row => statusMap[row.status]?.label || '状态待确认' },
-      { header: '管理范围', formatter: row => row.scopeLabel || '待设置' },
-      { header: '最近登录', formatter: row => row.lastLoginAt || '暂无记录', width: 20 },
-      { header: '创建时间', key: 'createdAt', width: 20 }
-    ]
-  }
-  return [
-    { header: '学号', key: 'username', width: 18 },
-    { header: '姓名', key: 'realName' },
-    { header: '状态', formatter: row => statusMap[row.status]?.label || '状态待确认' },
-    { header: '所属楼栋', formatter: row => row.buildingName || '未分配' },
-    { header: '信用分', formatter: row => (row.creditScore === null || row.creditScore === undefined ? '-' : row.creditScore) },
-    { header: '创建时间', key: 'createdAt', width: 20 }
-  ]
-})
+const exportColumns = computed(() => accountExportFields(activeTab.value))
+const exportDialogVisible = ref(false)
+const exportLoading = ref(false)
+const selectedExportFields = ref([])
+const importFields = computed(() => accountImportFields(activeTab.value))
+const selectedImportFields = ref(importFields.value.map(field => field.key))
+const tableRef = ref(null)
+const selectedRows = ref([])
+const batchResult = ref(null)
+const batchFailures = computed(() => (batchResult.value?.results || []).filter(item => item.status === 'failed'))
+
+function clearAccountSelection() {
+  selectedRows.value = []
+  tableRef.value?.clearSelection?.()
+}
+function canSelectAccount(row) {
+  return !loading.value && !actionSubmitting.value && row.accountType === 'student' && row.status !== 'deleted' && row.role !== 'super_admin' && !isCurrentAccount(row)
+}
+watch(() => [activeTab.value, filters.status, filters.keyword, filters.role], clearAccountSelection, { flush: 'sync' })
+
+async function handleBatchAction(action) {
+  if (actionLock.locked || activeTab.value !== 'student' || loading.value) return
+  const rows = selectedRows.value.filter(canSelectAccount).map(row => ({ ...row }))
+  const label = { enable: '启用', disable: '停用', archive: '删除' }[action]
+  if (!label || !rows.length) return ElMessage.warning('请先选择宿生账号')
+  if (rows.length > 100) return ElMessage.warning('每次最多处理100个账号')
+  await runLockedConfirmedAction(actionLock, {
+    confirm: () => ElMessageBox.confirm('确认' + label + '选中的 ' + rows.length + ' 个宿生账号？' + (action === 'archive' ? '账号将移入回收站，历史记录保留。' : action === 'disable' ? '停用后无法登录，历史记录保留。' : '启用后可重新登录，预约仍受规则限制。'), '批量' + label, { type: 'warning', confirmButtonText: '确认' + label }),
+    action: async () => {
+      const res = await batchAction(rows.map(row => row.id), action)
+      batchResult.value = { ...res.data, results: (res.data?.results || []).map(item => ({ ...item, username: rows.find(row => row.id === item.id)?.username || item.id })) }
+    },
+    onSuccess: () => { ElMessage[batchResult.value?.failCount ? 'warning' : 'success']('批量处理完成：成功 ' + (batchResult.value?.successCount || 0) + ' 个，失败 ' + (batchResult.value?.failCount || 0) + ' 个'); return loadData() },
+    onStateChange: value => { actionSubmitting.value = value }
+  })
+}
 
 const rules = computed(() => ({
-  username: [{ required: true, message: activeTab.value === 'student' ? '请输入学号' : '请输入账号', trigger: 'blur' }],
+  username: [{ required: true, message: activeTab.value === 'student' ? '请输入学号' : '请输入账号', trigger: 'blur' }, { max: 80, message: '学号或账号不能超过80个字符', trigger: 'blur' }],
   realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
   password: [{ required: !isEdit.value, message: activeTab.value === 'student' ? '请输入一卡通卡号' : '请输入密码', trigger: 'blur' }],
   role: [{ required: true, message: '请选择角色', trigger: 'change' }],
@@ -314,6 +355,7 @@ function buildParams() {
 }
 
 async function loadData() {
+  clearAccountSelection()
   loading.value = true
   const params = {
     ...buildParams(),
@@ -339,7 +381,12 @@ function handleTabChange() {
   filters.role = ''
   filters.status = ''
   pagination.page = 1
+  dialogVisible.value = false
   resetForm()
+  batchResult.value = null
+  importDialogVisible.value = false
+  exportDialogVisible.value = false
+  clearImportSelection()
   loadData()
 }
 
@@ -356,18 +403,29 @@ function resetFilters() {
  * 后端 paginationRules 限制 pageSize<=100，且 accountController 内 paginateRows 二次
  * Math.min(100, pageSize) 钳制，故必须按页循环拉取，不能一次性请求超大 pageSize（会被打回 400）。
  */
-async function handleExport() {
+function handleExport() {
+  selectedExportFields.value = exportColumns.value.map(field => field.key)
+  exportDialogVisible.value = true
+}
+async function doExport() {
+  const columns = exportColumns.value.filter(field => selectedExportFields.value.includes(field.key))
+  if (!columns.length) return ElMessage.warning('请至少选择一个导出字段')
+  if (exportLoading.value) return
+  const params = buildParams()
+  const fileName = exportFileName.value
+  exportLoading.value = true
   try {
-    const list = await fetchAllPages(getList, buildParams(), {
+    const list = await fetchAllPages(getList, params, {
       pageSize: 100,
-      maxPages: 50,
+      maxPages: Number.MAX_SAFE_INTEGER,
       options: { silentError: true }
     })
-    if (!exportXlsx(exportColumns.value, list, exportFileName.value)) return
+    if (!exportXlsx(columns, list, fileName)) return
+    exportDialogVisible.value = false
     ElMessage.success(`导出成功，共 ${list.length} 条`)
   } catch (e) {
     ElMessage.error('导出失败，请重试')
-  }
+  } finally { exportLoading.value = false }
 }
 
 function defaultRole() {
@@ -375,27 +433,36 @@ function defaultRole() {
 }
 
 function handleAdd() {
+  if (actionLock.locked) return
   isEdit.value = false
   resetForm()
   dialogVisible.value = true
 }
 
 function handleEdit(row) {
+  if (actionLock.locked || row.status === 'deleted') return
+  resetForm()
   isEdit.value = true
-  Object.assign(form, { id: row.id, username: row.username, realName: row.realName, password: '', role: row.role, scopeType: row.scopeType || 'global', buildingId: row.buildingId || null })
+  Object.assign(form, Object.fromEntries(profileFields.map(field => [field.key, row[field.key] || ''])), { id: row.id, username: row.username, realName: row.realName, phone: row.phone || '', password: '', role: row.role, scopeType: row.scopeType || 'global', buildingId: row.buildingId || null })
   dialogVisible.value = true
 }
 
-async function handleDelete(row) {
-  const impact = row.accountType === 'student'
-    ? '停用后，该宿生将无法登录和发起预约，已有记录会保留。'
-    : '停用后，该账号将无法登录后台和处理管理工作，已有记录会保留。'
+async function handleAccountAction(row, action) {
+  if (isCurrentAccount(row)) return
+  const actions = {
+    enable: { label: '启用', impact: '启用后可重新登录；预约仍受信用和预约规则限制。', request: () => update(row.id, { status: 'active' }) },
+    disable: { label: '停用', impact: '停用后无法登录，已有预约和历史记录会保留。', request: () => remove(row.id) },
+    archive: { label: '删除', impact: '账号将移入回收站并无法登录，历史预约记录保留。有未结束预约时，请先处理预约。', request: () => archive(row.id) },
+    restore: { label: '恢复', impact: '账号将恢复为停用状态，需要再次启用才能登录。', request: () => restore(row.id) }
+  }
+  const selected = actions[action]
+  if (!selected) return
   await runLockedConfirmedAction(actionLock, {
-    confirm: () => ElMessageBox.confirm(`确认停用账号“${row.username}”？${impact}`, '停用账号', { type: 'warning', confirmButtonText: '确认停用' }),
-    action: () => remove(row.id),
+    confirm: () => ElMessageBox.confirm('确认' + selected.label + '账号“' + row.username + '”？' + selected.impact, selected.label + '账号', { type: 'warning', confirmButtonText: '确认' + selected.label }),
+    action: selected.request,
     onSuccess: () => {
-      ElMessage.success('已停用')
-      loadData()
+      ElMessage.success(action === 'restore' ? '已恢复为停用状态，可在停用/封禁列表中启用' : '已' + selected.label)
+      return loadData()
     },
     onStateChange: value => { actionSubmitting.value = value }
   })
@@ -406,7 +473,8 @@ function isCurrentAccount(row) {
 }
 
 function resetForm() {
-  Object.assign(form, { id: null, username: '', realName: '', password: '', role: defaultRole(), scopeType: 'global', buildingId: null })
+  Object.assign(form, { ...emptyProfile(), id: null, username: '', realName: '', password: '', phone: '', role: defaultRole(), scopeType: 'global', buildingId: null })
+  formRef.value?.clearValidate()
 }
 
 function handleRoleChange(role) {
@@ -422,18 +490,25 @@ async function handleSubmit() {
   const token = actionLock.acquire()
   if (!token) return
   actionSubmitting.value = true
+  const submittedForm = { ...form }
+  const editing = isEdit.value
+  const editingSelf = isEditingCurrentAccount.value
+  const accountTab = activeTab.value
   try {
     const valid = await formRef.value.validate().catch(() => false)
     if (!valid) return
     submitLoading.value = true
-    if (isEdit.value) {
-      const data = { realName: form.realName, scopeType: form.scopeType, buildingId: form.buildingId }
-      if (!isEditingCurrentAccount.value) data.role = form.role
-      if (form.password) data.password = form.password
-      await update(form.id, data)
+    if (editing) {
+      const data = { ...Object.fromEntries(profileFields.map(field => [field.key, submittedForm[field.key]])), realName: submittedForm.realName, phone: submittedForm.phone, scopeType: submittedForm.scopeType, buildingId: submittedForm.buildingId }
+      if (!editingSelf) {
+        data.role = submittedForm.role
+        data[accountTab === 'student' ? 'studentNo' : 'username'] = submittedForm.username.trim()
+      }
+      if (submittedForm.password) data[accountTab === 'student' ? 'cardNo' : 'password'] = submittedForm.password
+      await update(submittedForm.id, data)
       ElMessage.success('更新成功')
     } else {
-      await create({ accountType: activeTab.value, username: form.username, realName: form.realName, password: form.password, role: form.role, scopeType: form.scopeType, buildingId: form.buildingId })
+      await create({ ...Object.fromEntries(profileFields.map(field => [field.key, submittedForm[field.key]])), accountType: accountTab, username: submittedForm.username, realName: submittedForm.realName, ...(accountTab === 'student' ? {cardNo:submittedForm.password} : {password:submittedForm.password}), phone: submittedForm.phone, role: submittedForm.role, scopeType: submittedForm.scopeType, buildingId: submittedForm.buildingId })
       ElMessage.success('创建成功')
     }
     dialogVisible.value = false
@@ -448,6 +523,7 @@ async function handleSubmit() {
 }
 
 function handleImport() {
+  selectedImportFields.value = importFields.value.map(field => field.key)
   importDialogVisible.value = true
   clearImportSelection()
 }
@@ -468,6 +544,13 @@ function clearImportSelection() {
   uploadRef.value?.clearFiles()
 }
 
+async function downloadImportTemplate() {
+  try {
+    const XLSX = await import('xlsx')
+    await downloadImportWorkbook(XLSX,createAccountTemplate(XLSX, activeTab.value, selectedImportFields.value,{buildings:buildingOptions.value}), (activeTab.value === 'student' ? '宿生' : '管理') + '账号导入模板.xlsx')
+  } catch (error) { ElMessage.error('模板下载失败，请重试') }
+}
+
 async function doImport() {
   const token = actionLock.acquire()
   if (!token) return
@@ -478,12 +561,15 @@ async function doImport() {
     actionLock.release(token)
     return
   }
+  const selectedFile = importFile
+  const accountType = activeTab.value
+  const fields = [...selectedImportFields.value]
   importLoading.value = true
   try {
     const XLSX = await import('xlsx')
-    const dataBuffer = await importFile.arrayBuffer()
-    const rows = readAccountImportWorkbook(XLSX, dataBuffer)
-    const normalizedRows = normalizeAccountImportRows(rows, activeTab.value)
+    const dataBuffer = await selectedFile.arrayBuffer()
+    const rows = readAccountSpreadsheet(XLSX, dataBuffer)
+    const normalizedRows = normalizeSelectedAccountRows(rows, accountType, fields)
     const res = await saveRows(normalizedRows)
     const data = res.data || {}
     const failures = (data.results || []).filter(item => item.status === 'failed')
@@ -500,7 +586,7 @@ async function doImport() {
     }
     loadData()
   } catch (e) {
-    ElMessage.error('导入失败')
+    ElMessage.error(e?.message || '导入失败，请检查文件后重试')
   } finally {
     importLoading.value = false
     actionSubmitting.value = false
@@ -519,6 +605,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.batch-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.field-picker { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
 .account-card :deep(.el-card__body) {
   padding-top: 12px;
 }

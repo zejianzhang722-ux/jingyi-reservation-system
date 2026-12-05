@@ -55,7 +55,7 @@ for (const role of roles) {
 }
 
 const counselorNavigationNames = navigationNamesFor('counselor')
-assert.deepEqual(counselorNavigationNames.slice(0, 5), ['Dashboard', 'CounselorPending', 'ReservationPending', 'ReservationGroups', 'CheckinManage'])
+assert.deepEqual(counselorNavigationNames.slice(0, 5), ['Dashboard', 'CounselorPending', 'ReservationPending', 'ReservationGroups', 'PosterPending'])
 assert.ok(
   counselorNavigationNames.indexOf('CounselorPending') < counselorNavigationNames.indexOf('ReservationPending'),
   'counselor review should precede general reservation review in actual navigation'

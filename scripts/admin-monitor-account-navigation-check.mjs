@@ -242,12 +242,12 @@ assert.deepEqual(navSections.map(section => section.title), [
 ])
 assert.deepEqual(Object.fromEntries(navSections.map(section => [section.key, section.children])), {
   today: ['Dashboard'],
-  reservation: ['CounselorPending', 'ReservationPending', 'ReservationGroups'],
+  reservation: ['CounselorPending', 'ReservationPending', 'ReservationGroups', 'PosterPending'],
   operations: ['Verification', 'CheckinManage', 'ReservationAll', 'ReadingRoomLogs', 'RoomMonitor'],
   space: ['RoomManage', 'BuildingManage', 'SeatManage', 'RulesConfig', 'PosterPosition'],
-  governance: ['CreditViolations', 'CreditBlacklist', 'AccountManage', 'CreditConfig'],
+  governance: ['CreditViolations', 'CreditBlacklist', 'AccountManage', 'AppSettings', 'CreditConfig'],
   statistics: ['StatsOverview', 'StatsExport'],
-  content: ['PosterPending', 'Feedback', 'SystemAnnouncements'],
+  content: ['Feedback', 'SystemAnnouncements'],
   system: ['SystemLogs', 'SystemBackup']
 })
 const groupedAdminRouteNames = navSections.flatMap(section => section.children)
@@ -277,7 +277,9 @@ assert.ok(!adminNavigation.flatMap(group => group.children).some(item => item.na
 const counselorNavigation = buildNavigation('counselor')
 const counselorReservationNames = counselorNavigation.find(group => group.title === '预约审核').children.map(item => item.name)
 assert.ok(counselorReservationNames.indexOf('CounselorPending') < counselorReservationNames.indexOf('ReservationPending'))
-assert.equal(counselorNavigation.find(group => group.title === '公告与反馈').children[0].name, 'PosterPending')
+assert.ok(counselorNavigation.find(group => group.key === 'reservation').children.some(item => item.name === 'PosterPending'))
+assert.ok(!counselorNavigation.find(group => group.key === 'operations').children.some(item => item.name === 'PosterPending'))
+assert.ok(!counselorNavigation.find(group => group.key === 'content').children.some(item => item.name === 'PosterPending'))
 const superNavigation = buildNavigation('super_admin')
 assert.ok(superNavigation.find(group => group.title === '宿生与信用').children.some(item => item.name === 'AccountManage'))
 assert.deepEqual(superNavigation.find(group => group.title === '系统运维').children.map(item => item.name), ['SystemLogs', 'SystemBackup'])
@@ -347,7 +349,7 @@ assert.deepEqual(
 )
 assert.deepEqual(
   navigationState.ensureActiveGroup(['today'], counselorNavigation, '/poster/pending'),
-  ['today', 'content']
+  ['today', 'operations']
 )
 assert.equal(navigationState.getWorkspaceLabel('admin'), '导生工作区')
 assert.equal(navigationState.getWorkspaceLabel('counselor'), '辅导员工作区')

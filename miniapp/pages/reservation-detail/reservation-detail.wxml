@@ -1,9 +1,12 @@
 <view class="container motion-page motion-detail">
-  <view class="detail-card" wx:if="{{reservation && !loading}}">
+  <view class="loading-state" wx:if="{{loadError}}"><text>{{loadError}}</text></view>
+  <view class="detail-card" wx:if="{{reservation && !loading && !checkinPage}}">
     <view class="detail-status-bar">
       <text class="status-tag {{statusClass}}">{{statusText}}</text>
     </view>
 
+    <view class="detail-section" wx:if="{{reservation.status === 'rejected'}}"><text class="detail-label">未通过原因</text><view class="rejection-reason">{{reservation.rejectReason || '暂未填写原因，请联系预约负责人了解详情'}}</view></view>
+    <view class="detail-section" wx:if="{{reservation.status === 'cancelled' && reservation.cancelReason}}"><text class="detail-label">取消原因</text><view class="rejection-reason">{{reservation.cancelReason}}</view></view>
     <view class="detail-section">
       <view class="detail-row">
         <text class="detail-label">功能房</text>
@@ -50,18 +53,26 @@
       </view>
     </view>
 
-    <view class="qrcode-section" wx:if="{{reservation.status === 'approved' || reservation.status === 'checked_in' || reservation.status === 'using'}}">
-      <view class="qrcode-placeholder" bindtap="onViewQRCode">
-        <text class="qrcode-icon">▦</text>
-        <text class="qrcode-text">查看签到凭证码</text>
-      </view>
-    </view>
   </view>
 
-  <view class="detail-actions" wx:if="{{reservation && !loading}}">
+
+<view class="photo-entry" wx:if="{{reservation && !loading}}"><text class="photo-title">{{checkinMessage}}</text></view>
+<view class="photo-entry" wx:if="{{checkinPage && canCheckIn}}"><text class="photo-title">选择一种方式完成签到</text><text class="photo-instruction">{{reservation.roomName}} · 请选择下方可用方式</text><button wx:if="{{allowQr}}" disabled="{{!checkinReady}}" class="photo-primary" bindtap="onViewQRCode">动态二维码签到</button><button wx:if="{{allowPhoto}}" disabled="{{!checkinReady}}" class="photo-secondary" bindtap="onChoosePhoto">现场拍照签到</button></view>
+<view class="photo-entry" wx:if="{{checkinPage && canCheckIn && allowPhoto && checkinMethod === 'photo'}}">
+ <view class="photo-heading"><view class="photo-symbol">◎</view><view><text class="photo-title">现场拍照</text><text class="photo-subtitle">用一张照片，记录准时到场</text></view><text class="photo-badge">相机直拍</text></view>
+ <view class="photo-instruction">请拍清预约空间内部，保留可辨识的环境特征。拍摄后可查看水印照片，确认后再签到。</view>
+ <view class="photo-steps"><text>01 拍摄内部</text><text>02 预览水印</text><text>03 确认签到</text></view>
+ <button class="photo-primary" loading="{{photoBusy}}" disabled="{{photoBusy || !checkinReady}}" bindtap="onPhotoCheckIn">{{photoBusy ? '正在制作水印照片' : '打开相机拍摄'}}</button>
+ <text class="photo-footnote">需允许相机和准确定位 · 无法从相册选取</text>
+</view>
+<view class="photo-entry proof-entry" wx:if="{{!checkinPage && photoProof.photoUrl}}" bindtap="onPreviewProof">
+ <image class="proof-thumb" src="{{photoProof.photoUrl}}" mode="aspectFill" />
+ <view class="proof-copy"><text class="photo-badge">已保存签到凭证</text><text class="photo-title">{{photoProof.roomName}}</text><text class="photo-subtitle">{{photoProof.displayTime}} 北京时间</text><text class="proof-link">查看水印原图 →</text></view>
+</view>
+
+  <view class="detail-actions" wx:if="{{reservation && !loading && !checkinPage}}">
     <view class="action-btn btn-danger" wx:if="{{canCancel}}" bindtap="onCancel">取消预约</view>
-    <view class="action-btn btn-primary" wx:if="{{canCheckIn}}" bindtap="onCheckIn">签到</view>
-    <view class="action-btn btn-outline" wx:if="{{reservation.status === 'approved' || reservation.status === 'checked_in' || reservation.status === 'using'}}" bindtap="onViewQRCode">查看凭证码</view>
+    <view class="action-btn btn-primary" wx:if="{{canCheckIn}}" bindtap="onCheckIn">现场签到</view>
     <view class="action-btn btn-secondary" bindtap="onGoMyReservations">我的预约</view>
     <view class="action-btn btn-secondary" bindtap="onGoHome">返回首页</view>
   </view>
@@ -69,4 +80,13 @@
   <view class="loading-state" wx:if="{{loading}}">
     <text class="loading-text">加载中...</text>
   </view>
+</view>
+
+<view class="photo-preview-mask" wx:if="{{photoDraft}}" catchtouchmove="preventPhotoScroll">
+ <view class="photo-preview-panel">
+  <view class="preview-head"><text class="photo-title">确认现场照片</text><text class="preview-close" bindtap="onCancelPhoto">关闭</text></view>
+  <text class="photo-subtitle">核对空间与水印，确认后办理签到</text>
+  <scroll-view scroll-y class="preview-scroll"><image class="photo-preview-image" src="{{photoDraft.photoUrl}}" mode="widthFix" bindtap="onZoomDraft" /><view class="preview-meta"><text>{{photoDraft.roomName}}</text><text>{{photoDraft.displayTime}} 北京时间</text><text>{{photoDraft.location}}</text></view></scroll-view>
+  <view class="preview-actions"><button class="photo-secondary" disabled="{{confirmBusy || !checkinReady}}" bindtap="onRetakePhoto">重新拍摄</button><button class="photo-primary" loading="{{confirmBusy}}" disabled="{{confirmBusy || !checkinReady}}" bindtap="onConfirmPhoto">确认上传并签到</button></view>
+ </view>
 </view>

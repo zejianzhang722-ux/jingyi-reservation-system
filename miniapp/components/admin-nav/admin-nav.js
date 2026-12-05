@@ -5,6 +5,7 @@ Component({
   data: {
     items: [
       { key: 'home', text: '审批', iconPath: '/images/tab-reservation.png', selectedIconPath: '/images/tab-reservation-active.png', url: '/pages/admin-home/admin-home' },
+      { key: 'message', text: '消息', iconPath: '/images/tab-message.png', selectedIconPath: '/images/tab-message-active.png', url: '/pages/notification-list/notification-list' },
       { key: 'manage', text: '管理', iconPath: '/images/tab-home.png', selectedIconPath: '/images/tab-home-active.png', url: '/pages/admin-manage/admin-manage' },
       { key: 'profile', text: '我的', iconPath: '/images/tab-profile.png', selectedIconPath: '/images/tab-profile-active.png', url: '/pages/admin-profile/admin-profile' }
     ]

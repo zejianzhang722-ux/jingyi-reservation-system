@@ -55,6 +55,7 @@ async function flushPromises() {
 }
 
 async function main() {
+  require('../miniapp/utils/cloud-api').isEnabled = function() { return false; };
   const request = require('../miniapp/utils/request');
   const subscribeMessage = require('../miniapp/services/subscribeMessage');
 
@@ -98,7 +99,7 @@ async function main() {
   const confirmPage = loadPage('miniapp/pages/reservation-confirm/reservation-confirm.js');
   confirmPage.setData({
     roomId: 6,
-    date: '2026-09-22',
+    date: new Date(Date.now()+86400000).toISOString().slice(0,10),
     startHour: 14,
     startMin: 0,
     endHour: 16,
@@ -125,10 +126,11 @@ async function main() {
   confirmPage.onSubmit.call(confirmPage);
   await flushPromises();
   global.setTimeout = originalSetTimeout;
-  assert(postCalls[0] && postCalls[0].url === '/groups', '组团模式必须提交到组团预约接口');
-  assert(navCalls.some(function(call) {
-    return call.type === 'redirectTo' && call.url === '/pages/group-reserve/group-reserve?mode=detail&groupId=31';
-  }), '创建成功后应进入组团详情页');
+  assert(postCalls.length === 0, '填写名单之前不能创建组团');
+  const inviteNav = navCalls.find(function(call) { return call.type === 'navigateTo' && call.url.indexOf('/pages/group-reserve/group-reserve?roomId=6') === 0; });
+  assert(inviteNav, '组团模式应先进入名单页');
+  assert(inviteNav.url.indexOf('startTime=14%3A00') >= 0 && inviteNav.url.indexOf('maxMembers=4') >= 0, '应保留时段与人数');
+  assert(decodeURIComponent(inviteNav.url).indexOf('课程项目组') >= 0 && decodeURIComponent(inviteNav.url).indexOf('欢迎同学加入') >= 0, '应保留标题与用途');
 
   const confirmWxml = fs.readFileSync(path.join(root, 'miniapp/pages/reservation-confirm/reservation-confirm.wxml'), 'utf8');
   assert(/个人预约/.test(confirmWxml) && /组团预约/.test(confirmWxml), '预约确认页应展示个人与组团两种方式');

@@ -29,7 +29,9 @@ assert.equal(detail.normalizeRoom({ id: 20, type: 'party_room', status: 'open' }
 const policy = require('../miniapp/utils/room-booking-policy')
 const serverPolicy = require('../server/src/services/roomBookingPolicy')
 for (const type of ['study', 'study_room', 'seminar_room', 'seminar', 'discussion', 'shared_space', 'dance', 'dance_room', 'multi_purpose', 'multi_purpose_hall', 'competition', 'competition_room', 'innovation', 'innovation_workshop', 'party_room']) {
-  assert.deepEqual(policy.forRoom({ type }), serverPolicy.forRoom({ type }), type)
+  const current=policy.forRoom({type}),legacy=serverPolicy.forRoom({type})
+  if (type === 'study' || type === 'study_room') {assert.equal(current.bookingMode,'personal');delete current.bookingMode}
+  assert.deepEqual(current, legacy, type)
 }
 for (const type of ['seminar_room', 'dance_room', 'multi_purpose_hall']) {
   detail.data.room = detail.normalizeRoom({ id: 20, type, status: 'open' })
@@ -38,9 +40,9 @@ for (const type of ['seminar_room', 'dance_room', 'multi_purpose_hall']) {
   assert.equal(nav.length, 0)
 }
 const confirm = load('miniapp/pages/reservation-confirm/reservation-confirm.js')
-confirm.setData({ roomId: 20, phone: '13900000001', cardNo: '123456', agreedRules: true })
+confirm.setData({ date:'2090-01-01',startHour:13,startMin:0,endHour:14,endMin:0, roomId: 20, phone: '13900000001', cardNo: '123456', agreedRules: true })
 confirm.applyRoom({ id: 20, type: 'party_room', status: 'open' })
-assert.match(confirm.validateForm(), /辅导员/)
+assert.match(confirm.validateForm(), /专项审核人/)
 confirm.applyRoom({ id: 20, type: 'seminar_room', capacity: 12, status: 'open' })
 assert.equal(confirm.data.reservationMode, 'group')
 confirm.onReservationModeChange({ currentTarget: { dataset: { mode: 'personal' } } })
@@ -61,7 +63,7 @@ nav.length = 0; timeline.onConfirmTime()
 assert.equal(nav.length, 0)
 const group = load('miniapp/pages/group-reserve/group-reserve.js')
 group.setData({ room: { type: 'party_room', status: 'open' }, roomId: 20 })
-assert.match(group.validateGroupForm(), /辅导员/)
+assert.match(group.validateGroupForm(), /专项审核人/)
 for (const file of ['miniapp/pages/reservation-confirm/reservation-confirm.wxml', 'miniapp/pages/group-reserve/group-reserve.wxml', 'miniapp/pages/group-list/group-list.wxml']) {
   assert.match(fs.readFileSync(path.join(root, file), 'utf8'), /实际参与人数/)
 }

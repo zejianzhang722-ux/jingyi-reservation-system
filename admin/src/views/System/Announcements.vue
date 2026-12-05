@@ -23,8 +23,8 @@
     </el-row>
 
     <el-card shadow="never">
-      <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
+      <admin-data-table table-key="system.announcements.0" remote-source="/admin/announcements" :reload="() => { pagination.page=1; loadData() }" :data="tableData" v-loading="loading" stripe>
+        <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip :formatter="$formatAdminCell" />
         <el-table-column prop="type" label="类型" width="110">
           <template #default="{ row }">
             <el-tag :type="typeMap[row.type]?.tagType || ''" size="small">{{ typeMap[row.type]?.label || '其他通知' }}</el-tag>
@@ -35,8 +35,8 @@
             <el-tag :type="statusMap[row.status]?.type || 'info'" size="small">{{ statusMap[row.status]?.label || '状态待确认' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="creator_name" label="发布人" width="110" />
-        <el-table-column prop="created_at" label="发布时间" width="180" />
+        <el-table-column prop="creator_name" label="发布人" width="110" :formatter="$formatAdminCell" />
+        <el-table-column prop="created_at" label="发布时间" width="180" :formatter="$formatAdminCell" />
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" link @click="handleEdit(row)">编辑</el-button>
@@ -45,7 +45,7 @@
             <el-button type="danger" size="small" link @click="handleDelete(row)" :disabled="actionSubmitting">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
 
       <div class="pagination-wrap">
         <el-pagination
@@ -60,7 +60,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑公告' : '发布公告'" width="680px" @close="resetForm">
+    <el-dialog append-to-body v-model="dialogVisible" :title="isEdit ? '编辑公告' : '发布公告'" width="680px" @close="resetForm">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" placeholder="请输入公告标题" />

@@ -1,0 +1,23 @@
+const { assert, memory, services } = require('./cloud-operations-fixture')
+const { handle, activeCapabilities } = require('../miniapp/cloudfunctions/reservationApi/accounts')
+;(async () => {
+  const store = memory({ buildings: [{id:1,name:'C座'}], admins:[{id:1,role:'super_admin',status:'active'},{id:2,role:'admin',status:'active',building_id:1,scope_type:'building'},{id:3,role:'admin',status:'disabled'}] })
+  const s = {...services(store), requireSuper(req){if(req.user?.role!=='super_admin')this.fail('forbidden',403)}}
+  const user={id:1,role:'super_admin'}
+  const call=(method,path,body={},who=user,query={})=>handle({method,path,body,user:who,query},s)
+  await assert.rejects(call('POST','/account-batch',{rows:[]},{id:2,role:'admin'}),{status:403})
+  const result=await call('POST','/account-batch',{rows:[{accountType:'student',username:'990000002',cardNo:'123456',realName:'测试',buildingName:'C座'}]})
+  assert.equal(result.successCount,1)
+  assert(!JSON.stringify(result).includes('123456'))
+  const grant=await call('POST','/admin/delegations/capabilities',{adminId:2,capability:'audit',validFrom:new Date(Date.now()-60000).toISOString(),validTo:new Date(Date.now()+60000).toISOString()})
+  assert.deepEqual(await activeCapabilities(store,2),['audit'])
+  await assert.rejects(call('POST','/admin/delegations/capabilities',{adminId:2,capability:'unknown'}),{status:400})
+  await call('DELETE','/admin/delegations/capabilities/'+grant.id)
+  assert.deepEqual(await activeCapabilities(store,2),[])
+  await call('POST','/admin/delegations/handovers',{fromAdminId:2,toAdminId:3,note:'岗位交接'})
+  assert.equal((await store.get('admins',2)).status,'disabled')
+  assert.equal((await store.get('admins',3)).building_id,1)
+  assert.equal((await store.get('admins',3)).auth_version,1)
+  await assert.rejects(call('POST','/admin/delegations/handovers',{fromAdminId:2,toAdminId:3}),{status:409})
+  console.log('cloud-accounts-check passed')
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,4 +1,5 @@
 <view class="container motion-page motion-detail">
+ <view wx:if="{{loadError}}" class="empty-state"><text>{{loadError}}</text><button size="mini" bindtap="retryLoad">重新加载</button></view>
   <view wx:if="{{mode === 'credit'}}">
     <view class="credit-header">
       <text class="credit-score-label">当前信用分</text>
@@ -33,7 +34,7 @@
       </view>
     </view>
 
-    <view class="empty-state" wx:if="{{!loading && records.length === 0}}">
+    <view class="empty-state" wx:if="{{!loading && !loadError && records.length === 0}}">
       <text class="empty-icon">☆</text>
       <text class="empty-text">暂无信用分变动记录</text>
     </view>
@@ -70,7 +71,7 @@
       </view>
     </view>
 
-    <view class="empty-state" wx:if="{{!loading && stats.recentReservations.length === 0}}">
+    <view class="empty-state" wx:if="{{!loading && !loadError && stats.recentReservations.length === 0}}">
       <text class="empty-icon">□</text>
       <text class="empty-text">暂无预约统计</text>
     </view>

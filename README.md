@@ -64,6 +64,8 @@ npm run start:scheduler
 
 微信开发者工具导入 `miniapp/` 目录。真机调试按 `docs/network-setup.md` 配置后端地址。
 
+微信云开发免费体验的配置与验证见 [微信云开发测试接入](docs/wechat-cloud-setup.md)。
+
 ## 常用检查
 
 ```bash

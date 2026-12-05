@@ -1,254 +1,47 @@
-﻿<template>
-  <PageShell
-    :title="dashboardCopy.title"
-    eyebrow="今日概览"
-    :description="dashboardCopy.description"
-  >
-    <template #actions>
-      <el-button v-for="item in shortcuts" :key="item.name" @click="router.push(item.destination)">{{ item.title }}</el-button>
-      <el-button type="primary" :icon="Refresh" @click="loadData">刷新数据</el-button>
-    </template>
-
-    <section class="dashboard-stage" aria-label="书院空间展示">
-      <div class="dashboard-stage__intro">
-        <span class="dashboard-stage__eyebrow">JINGYI / SPACE NETWORK</span>
-        <h2>一座书院<br><em>无限可能</em></h2>
-        <p>从阅览到研讨，预约流转中的每一个空间都在被点亮。</p>
-        <div class="dashboard-stage__chips"><span>实时预约流转</span><span>空间状态可视</span></div>
-      </div>
-      <SpaceScene variant="compact" class="dashboard-space-scene" />
-    </section>
-
-    <el-row :gutter="16" class="stat-cards">
-      <el-col :xs="12" :sm="6" v-for="item in statCards" :key="item.key">
-        <MetricCard :label="item.label" :value="item.value" :caption="item.caption" :icon="item.icon" :tone="item.tone" />
-      </el-col>
-    </el-row>
-    <el-alert v-if="regionErrors.metrics" title="指标数据暂时不可用，已保留上次结果" type="error" :closable="false"><el-button link @click="loadData">重试</el-button></el-alert>
-
-    <el-row :gutter="16" class="content-row">
-      <el-col :xs="24" :lg="15">
-        <el-card shadow="never" class="panel-card">
-          <template #header>
-            <div class="panel-header">
-              <span>近 7 天预约趋势</span>
-              <el-tag size="small" type="info">实时统计</el-tag>
-              <el-button v-if="regionErrors.trend" link type="danger" @click="loadData">趋势加载失败，重试</el-button>
-            </div>
-          </template>
-          <div ref="trendChartRef" class="chart-container"></div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="9">
-        <el-card shadow="never" class="panel-card">
-          <template #header>
-            <div class="panel-header">
-              <span>待处理事项</span>
-              <el-tag size="small" type="danger">{{ pendingItems.length }}</el-tag>
-              <el-button v-if="regionErrors.pending" link type="danger" @click="loadData">待办加载失败，重试</el-button>
-            </div>
-          </template>
-          <div class="pending-list" v-if="pendingItems.length">
-            <button v-for="item in pendingItems" :key="item.id" class="pending-item" type="button" @click="router.push(item.destination)">
-              <div>
-                <el-tag :type="item.tagType || 'warning'" size="small">{{ item.tag || '待处理' }}</el-tag>
-                <span class="pending-text">{{ item.text }}</span>
-              </div>
-              <span class="pending-time">{{ item.time }}</span>
-            </button>
-          </div>
-          <el-empty v-else description="暂无待处理事项" :image-size="80" />
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <el-row :gutter="16" class="content-row">
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" class="panel-card">
-          <template #header>
-            <div class="panel-header">
-              <span>功能房使用率排行</span>
-              <el-button v-if="regionErrors.ranking" link type="danger" @click="loadData">加载失败，重试</el-button>
-            </div>
-          </template>
-          <div ref="barChartRef" class="chart-container"></div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" class="panel-card">
-          <template #header>
-            <div class="panel-header">
-              <span>空间类型分布</span>
-              <el-button v-if="regionErrors.roomTypes" link type="danger" @click="loadData">加载失败，重试</el-button>
-            </div>
-          </template>
-          <div ref="pieChartRef" class="chart-container"></div>
-        </el-card>
-      </el-col>
-    </el-row>
-  </PageShell>
+<template>
+ <PageShell :title="dashboardCopy.title" eyebrow="今日概览" :description="dashboardCopy.description">
+  <template #actions><el-button v-for="item in shortcuts" :key="item.name" @click="router.push(item.destination)">{{item.title}}</el-button><DisplayOptions v-model="selected" :groups="displayGroups" :defaults="defaultPanels"/><el-button type="primary" :icon="Refresh" :loading="loading" @click="loadData">刷新数据</el-button></template>
+  <section v-if="visible('stage')" class="dashboard-stage" aria-label="空间展示"><div class="dashboard-stage__intro"><span class="dashboard-stage__eyebrow">JINGYI / SPACE NETWORK</span><h2>一座书院<br><em>无限可能</em></h2><p>从阅览到研讨，预约流转中的每一个空间都在被点亮。</p><div class="dashboard-stage__chips"><span>实时预约流转</span><span>空间状态可视</span></div></div><SpaceScene variant="compact" class="dashboard-space-scene"/></section>
+  <div class="dashboard-toolbar"><div><span class="dashboard-kicker">数据观察</span><strong>看见每一次空间流转</strong><p>统计周期 {{analytics?.startDate||'—'}} 至 {{analytics?.endDate||'—'}} · 实时状态以当前时刻为准</p></div><el-radio-group v-model="days" @change="loadData"><el-radio-button :value="7">近7天</el-radio-button><el-radio-button :value="30">近30天</el-radio-button><el-radio-button :value="90">近90天</el-radio-button></el-radio-group></div>
+  <el-alert v-if="loadError || Object.values(regionErrors).some(Boolean)" title="部分数据暂未更新，已保留上次结果" type="error" :closable="false" show-icon><el-button link @click="loadData">重试</el-button></el-alert>
+  <div class="metric-grid"><MetricCard v-for="item in statCards.filter(x=>visible(x.key))" :key="item.key" :label="item.label" :value="item.value" :caption="item.caption" :icon="item.icon" :tone="item.tone"/></div>
+  <el-card v-if="visible('pending')" shadow="never" class="pending-panel"><template #header><div class="panel-header"><strong>待处理事项</strong><el-tag size="small" type="warning">{{pendingItems.length}}条待办</el-tag></div></template><div v-if="pendingItems.length" class="pending-list"><button v-for="item in pendingItems" :key="item.id" class="pending-item" @click="router.push(item.destination)"><span><el-tag size="small" type="warning">{{item.tag||'待处理'}}</el-tag><span class="pending-text">{{item.text}}</span></span><time>{{item.time}}</time></button></div><el-empty v-else description="暂无待处理事项" :image-size="48"/></el-card>
+  <div class="chart-grid"><ChartPanel v-for="chart in charts.filter(x=>visible(x.key))" :key="chart.key" :title="chart.title" :eyebrow="chart.eyebrow" :description="chart.description" :badge="chart.key==='spaces'||chart.key==='roomTypes'?'当前范围':`近${days}天`" :option="chart.option" :loading="loading&&!loaded" :error="loadError&&!loaded" :empty="chart.empty"/></div>
+  <el-empty v-if="!selected.length" description="面板已全部隐藏，可在“自定义展示”中重新勾选"/>
+ </PageShell>
 </template>
-
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
-import * as echarts from 'echarts'
-import { Refresh } from '@element-plus/icons-vue'
-import { getDashboard } from '@/api/stats'
+import {ref,computed,watch,onMounted,onBeforeUnmount} from 'vue'
+import {useRouter} from 'vue-router'
+import {Refresh} from '@element-plus/icons-vue'
+import {getDashboard} from '@/api/stats'
 import PageShell from '@/components/admin/PageShell.vue'
 import MetricCard from '@/components/admin/MetricCard.vue'
+import DisplayOptions from '@/components/admin/DisplayOptions.vue'
+import ChartPanel from '@/components/admin/ChartPanel.vue'
 import SpaceScene from '@/components/space/SpaceScene.vue'
-import { useUserStore } from '@/store/user'
-import { ROLE_DASHBOARD_COPY, ROLE_SHORTCUTS, mergeDashboardPayload } from '@/utils/adminRolePolicy'
-import { createLatestRequest } from '@/utils/latestRequest'
-
-const router = useRouter()
-const userStore = useUserStore()
-const role = computed(() => userStore.userInfo?.role || 'admin')
-const dashboardCopy = computed(() => ROLE_DASHBOARD_COPY[role.value] || ROLE_DASHBOARD_COPY.admin)
-const shortcuts = computed(() => ROLE_SHORTCUTS[role.value] || ROLE_SHORTCUTS.admin)
-
-const trendChartRef = ref(null)
-const pieChartRef = ref(null)
-const barChartRef = ref(null)
-
-let trendChart = null
-let pieChart = null
-let barChart = null
-const dashboardRequest = createLatestRequest()
-
-const metricDefinitions = [
-  { key: 'today', caption: '今日提交和生效预约', icon: 'Calendar', tone: 'primary' },
-  { key: 'pending', caption: '需要当前角色处理', icon: 'Clock', tone: 'warning' },
-  { key: 'using', caption: '当前正在使用', icon: 'VideoPlay', tone: 'success' },
-  { key: 'noshow', caption: '迟到、爽约和异常', icon: 'WarningFilled', tone: 'danger' }
-]
-const metricValues = ref([0, 0, 0, 0])
-const statCards = computed(() => metricDefinitions.map((item, index) => ({
-  ...item,
-  label: dashboardCopy.value.metrics[index],
-  value: metricValues.value[index]
-})))
-
-const pendingItems = ref([])
-const dashboardRegions = {
-  metrics: metricValues,
-  pending: pendingItems,
-  trend: ref({ dates: [], reservations: [], used: [], noshow: [] }),
-  roomTypes: ref([]),
-  ranking: ref({ rooms: [], rates: [] })
-}
-const regionErrors = ref({ metrics: false, pending: false, trend: false, roomTypes: false, ranking: false })
-
-function initTrendChart(data) {
-  trendChart = echarts.init(trendChartRef.value)
-  trendChart.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['预约', '使用', '异常'] },
-    grid: { left: 32, right: 24, bottom: 28, top: 40, containLabel: true },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: data?.dates || []
-    },
-    yAxis: { type: 'value' },
-    series: [
-      { name: '预约', type: 'line', smooth: true, data: data?.reservations || [], color: '#0066CC', areaStyle: { opacity: 0.08 } },
-      { name: '使用', type: 'line', smooth: true, data: data?.used || [], color: '#52C41A' },
-      { name: '异常', type: 'line', smooth: true, data: data?.noshow || [], color: '#FF4D4F' }
-    ]
-  })
-}
-
-function initPieChart(data) {
-  pieChart = echarts.init(pieChartRef.value)
-  pieChart.setOption({
-    tooltip: { trigger: 'item' },
-    legend: { type: 'scroll', bottom: 0 },
-    series: [{
-      type: 'pie',
-      radius: ['42%', '68%'],
-      center: ['50%', '40%'],
-      label: { formatter: '{b}' },
-      data: data || []
-    }]
-  })
-}
-
-function initBarChart(data) {
-  barChart = echarts.init(barChartRef.value)
-  const rooms = data?.rooms || []
-  const rates = data?.rates || []
-  barChart.setOption({
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { left: 24, right: 32, bottom: 24, top: 24, containLabel: true },
-    xAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
-    yAxis: { type: 'category', data: rooms },
-    series: [{
-      type: 'bar',
-      data: rates,
-      barWidth: 18,
-      color: '#0066CC',
-      label: { show: true, position: 'right', formatter: '{c}%' }
-    }]
-  })
-}
-
-function loadData() {
-  return dashboardRequest.run(getDashboard(), res => {
-    const data = res.data || res || {}
-    const merged = mergeDashboardPayload({
-      metrics: dashboardRegions.metrics.value,
-      pending: dashboardRegions.pending.value,
-      trend: dashboardRegions.trend.value,
-      roomTypes: dashboardRegions.roomTypes.value,
-      ranking: dashboardRegions.ranking.value
-    }, data, role.value)
-    for (const key of Object.keys(dashboardRegions)) {
-      dashboardRegions[key].value = merged[key].value
-      regionErrors.value[key] = merged[key].status === 'error'
-    }
-
-    if (trendChart) {
-      trendChart.setOption({ xAxis: { data: dashboardRegions.trend.value.dates }, series: [
-        { data: dashboardRegions.trend.value.reservations },
-        { data: dashboardRegions.trend.value.used },
-        { data: dashboardRegions.trend.value.noshow }
-      ] })
-    }
-    if (pieChart) pieChart.setOption({ series: [{ data: dashboardRegions.roomTypes.value }] })
-    if (barChart) {
-      barChart.setOption({
-        yAxis: { data: dashboardRegions.ranking.value.rooms },
-        series: [{ data: dashboardRegions.ranking.value.rates }]
-      })
-    }
-  }, () => {
-    for (const key of Object.keys(regionErrors.value)) regionErrors.value[key] = true
-  })
-}
-
-function handleResize() {
-  trendChart?.resize()
-  pieChart?.resize()
-  barChart?.resize()
-}
-
-onMounted(() => {
-  initTrendChart()
-  initPieChart()
-  initBarChart()
-  loadData()
-  window.addEventListener('resize', handleResize)
-})
-
-onBeforeUnmount(() => {
-  dashboardRequest.invalidate()
-  window.removeEventListener('resize', handleResize)
-  trendChart?.dispose()
-  pieChart?.dispose()
-  barChart?.dispose()
-})
+import {useUserStore} from '@/store/user'
+import {ROLE_DASHBOARD_COPY,ROLE_SHORTCUTS,mergeDashboardPayload} from '@/utils/adminRolePolicy'
+import {createLatestRequest} from '@/utils/latestRequest'
+import {createPanelPreferences} from '@/utils/panelPreferences'
+import {buildDashboardCharts} from '@/utils/dashboardCharts'
+const router=useRouter(),userStore=useUserStore(),days=ref(30),loading=ref(false),loaded=ref(false),loadError=ref(false)
+const role=computed(()=>userStore.userInfo?.role||'admin'),dashboardCopy=computed(()=>ROLE_DASHBOARD_COPY[role.value]||ROLE_DASHBOARD_COPY.admin),shortcuts=computed(()=>ROLE_SHORTCUTS[role.value]||ROLE_SHORTCUTS.admin)
+const metricDefinitions=[{key:'today',label:'今日预约',caption:'按今日使用日期统计',icon:'Calendar',tone:'primary'},{key:'review',label:'待审核',caption:'当前角色可处理的订单',icon:'Clock',tone:'warning'},{key:'using',label:'使用中空间',caption:'当前实际使用的房间数',icon:'VideoPlay',tone:'success'},{key:'noshow',label:'今日爽约',caption:'今日使用日期的爽约订单',icon:'WarningFilled',tone:'danger'},{key:'reservations',label:'周期预约量',caption:'所选周期全部订单',icon:'Tickets',tone:'primary'},{key:'completed',label:'已完成预约',caption:'所选周期已完成订单',icon:'CircleCheck',tone:'success'},{key:'activeUsers',label:'活跃人数',caption:'所选周期去重参与人数',icon:'User',tone:'primary'},{key:'usedHours',label:'实际使用时长',caption:'已签到并结束使用的记录',icon:'Timer',tone:'warning'},{key:'checkinRate',label:'到场签到率',caption:'开始时间已到的有效订单',icon:'Checked',tone:'success'},{key:'cancelled',label:'已取消预约',caption:'所选周期取消订单',icon:'CircleClose',tone:'danger'}]
+const chartDefinitions=[{key:'trend',label:'预约与使用趋势'},{key:'ranking',label:'预约占用率排行'},{key:'roomTypes',label:'空间类型分布'},{key:'status',label:'预约状态分布'},{key:'spaces',label:'空间实时状态'},{key:'checkin',label:'签到方式分布'},{key:'peak',label:'预约高峰时段'},{key:'activity',label:'每日活跃人数'}]
+const displayGroups=[{label:'展示与待办',items:[{key:'stage',label:'空间展示'},{key:'pending',label:'待处理事项'}]},{label:'统计卡片',items:metricDefinitions},{label:'统计图表',items:chartDefinitions}]
+const allowed=displayGroups.flatMap(g=>g.items.map(i=>i.key)),defaultPanels=['stage','pending','today','review','using','noshow','reservations','completed','activeUsers','usedHours',...chartDefinitions.map(x=>x.key)]
+const preference=computed(()=>createPanelPreferences(window.localStorage,`jingyi.panels.dashboard.v1.${userStore.userInfo?.id||userStore.userInfo?.username||role.value}`,allowed,defaultPanels))
+const selected=ref(preference.value.load());watch(preference,()=>{selected.value=preference.value.load()});watch(selected,value=>preference.value.save(value),{deep:true});const visible=key=>selected.value.includes(key)
+const payload=ref({}),analytics=ref(null),metricValues=ref([0,0,0,0]),pendingItems=ref([])
+const previous=ref({metrics:[0,0,0,0],pending:[],trend:{dates:[],reservations:[],used:[],noshow:[]},roomTypes:[],ranking:{rooms:[],rates:[]}})
+const charts=computed(()=>buildDashboardCharts(payload.value,analytics.value))
+const statCards=computed(()=>metricDefinitions.map((item,index)=>({...item,label:index<4?dashboardCopy.value.metrics[index]:item.label,value:index<4?metricValues.value[index]:item.key==='checkinRate'?(analytics.value?.totals?.checkinRate==null?'—':analytics.value.totals.checkinRate+'%'):item.key==='usedHours'?(analytics.value?.totals?.usedHours==null?'—':analytics.value.totals.usedHours+' 小时'):analytics.value?.totals?.[item.key]??'—'})))
+const regionErrors=ref({metrics:false,pending:false,trend:false,roomTypes:false,ranking:false})
+const dashboardRequest=createLatestRequest()
+function loadData(){loading.value=true;loadError.value=false;return dashboardRequest.run(getDashboard({days:days.value}),res=>{const data=res.data||res||{},merged=mergeDashboardPayload(previous.value,data,role.value);for(const key of Object.keys(merged)){previous.value[key]=merged[key].value;regionErrors.value[key]=merged[key].status==='error'}metricValues.value=merged.metrics.value;pendingItems.value=merged.pending.value;payload.value={...data,trend:merged.trend.value,roomTypeStats:merged.roomTypes.value,usageRanking:merged.ranking.value};analytics.value=data.analytics||null;loaded.value=true;loading.value=false},()=>{loadError.value=true;loading.value=false})}
+onMounted(loadData)
+onBeforeUnmount(()=>{dashboardRequest.invalidate()})
 </script>
 
 <style scoped>
@@ -344,6 +137,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: var(--jy-text-secondary, #8C8C9A);
 }
+.dashboard-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:20px 0}.dashboard-toolbar strong{display:block;font-size:22px;margin:5px 0}.dashboard-toolbar p{font-size:12px;color:#738598;margin:8px 0}.dashboard-kicker{font-size:11px;letter-spacing:.12em;color:#a17b40}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}.chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.pending-panel{margin-bottom:20px;border-radius:20px}.pending-list{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;max-height:260px;overflow:auto}.pending-item time{font-size:12px;color:#738598;flex-shrink:0}.pending-item{align-items:center}.panel-header{display:flex;justify-content:space-between}@media(max-width:1000px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-toolbar{align-items:flex-start;flex-direction:column}}@media(max-width:650px){.chart-grid,.pending-list{grid-template-columns:1fr}.metric-grid{gap:10px}}
 </style>
 
 

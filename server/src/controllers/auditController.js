@@ -48,7 +48,7 @@ const pendingList = async function(req, res) {
       "JOIN rooms rm ON r.room_id = rm.id " +
       "JOIN users u ON r.user_id = u.id " +
       "WHERE r.status IN (" + placeholders + ") " +
-      "ORDER BY r.created_at ASC LIMIT ? OFFSET ?",
+      (req.query?.sort === 'start_asc' ? "ORDER BY r.date ASC,r.start_time ASC,r.id ASC LIMIT ? OFFSET ?" : "ORDER BY r.created_at ASC LIMIT ? OFFSET ?"),
       params
     );
 

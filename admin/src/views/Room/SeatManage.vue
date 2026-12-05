@@ -11,7 +11,7 @@
       @reset="resetFilters"
       @export="handleExport"
     >
-      <el-select v-model="filters.roomId" placeholder="请选择功能房" clearable filterable style="width: 200px" @change="loadSeats">
+      <el-select v-if="!embedded" v-model="filters.roomId" placeholder="请选择功能房" clearable filterable style="width: 200px" @change="loadSeats">
         <el-option v-for="r in roomOptions" :key="r.id" :label="r.name" :value="r.id" />
       </el-select>
     </ListToolbar>
@@ -29,11 +29,11 @@
         </div>
       </div>
 
-      <el-table :data="filteredSeatList" v-loading="loading" stripe @selection-change="handleSelectionChange">
+      <admin-data-table table-key="room.seatmanage.0" :data="filteredSeatList" v-loading="loading" stripe @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="50" />
-        <el-table-column prop="seat_number" label="座位号" width="120" />
-        <el-table-column prop="row_num" label="行" width="80" />
-        <el-table-column prop="col_num" label="列" width="80" />
+        <el-table-column prop="seat_number" label="座位号" width="120" :formatter="$formatAdminCell" />
+        <el-table-column prop="row_num" label="行" width="80" :formatter="$formatAdminCell" />
+        <el-table-column prop="col_num" label="列" width="80" :formatter="$formatAdminCell" />
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
             <el-tag :type="statusMap[row.status]?.type || 'info'" size="small">
@@ -43,9 +43,7 @@
         </el-table-column>
         <el-table-column prop="has_power" label="电源" width="80">
           <template #default="{ row }">
-            <el-tag :type="row.has_power ? 'success' : 'info'" size="small">
-              {{ row.has_power ? '有' : '无' }}
-            </el-tag>
+            <el-switch :model-value="!!row.has_power" :loading="!!powerSaving[row.id]" :disabled="!!powerSaving[row.id]" @change="value => savePower(row, value)" />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="180" fixed="right">
@@ -61,10 +59,11 @@
             <el-button type="danger" size="small" link @click="handleDeleteSeat(row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
     </el-card>
 
-    <el-dialog v-model="batchDialogVisible" title="批量新增座位" width="500px">
+    <el-dialog append-to-body v-model="batchDialogVisible" title="批量新增座位" width="500px">
+      <el-alert :title="`房间容量 ${capacity} 人，已有 ${seatList.length} 个座位，还可新增 ${remaining} 个`" :closable="false" type="info" />
       <el-form :model="batchForm" label-width="100px">
         <el-form-item label="行数">
           <el-input-number v-model="batchForm.rows" :min="1" :max="20" />
@@ -86,6 +85,11 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+const route = useRoute()
+const props = defineProps({roomId:[String,Number],embedded:Boolean})
+const powerSaving=reactive({})
+async function savePower(row,value){if(powerSaving[row.id])return;const previous=row.has_power;row.has_power=value;powerSaving[row.id]=true;try{await updateSeat(filters.roomId,row.id,{hasPower:value})}catch{row.has_power=previous}finally{powerSaving[row.id]=false}}
 import { getSeats, createSeats, updateSeat, deleteSeat, getList as getRoomList } from '@/api/room'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ListToolbar from '@/components/admin/ListToolbar.vue'
@@ -122,6 +126,8 @@ const exportColumns = [
 ]
 
 const filters = reactive({ roomId: '', status: '', keyword: '' })
+const capacity = computed(() => Number(roomOptions.value.find(r => String(r.id) === String(filters.roomId))?.capacity || 0))
+const remaining = computed(() => Math.max(0, capacity.value - seatList.value.length))
 const batchForm = reactive({ rows: 5, cols: 6, startNumber: 1 })
 
 // 🔧 座位接口既不分页也不支持 status / keyword，因此在已加载行上做前端过滤，
@@ -139,6 +145,8 @@ async function loadRooms() {
   try {
     const res = await getRoomList({ pageSize: 100 })
     roomOptions.value = res.data?.list || []
+    const linked = roomOptions.value.find(r => String(r.id) === String(props.roomId || route.query.roomId))
+    if (linked) { filters.roomId = linked.id; await loadSeats() }
   } catch (e) {
     // handled
   }
@@ -178,13 +186,16 @@ function handleSelectionChange(rows) {
 }
 
 function handleBatchAdd() {
-  batchForm.rows = 5
-  batchForm.cols = 6
-  batchForm.startNumber = 1
+  if (!remaining.value) return ElMessage.warning('座位已达到房间容量，请先调整容量')
+  batchForm.rows = 1
+  batchForm.cols = Math.min(remaining.value, 20)
+  batchForm.startNumber = Math.max(0, ...seatList.value.map(s => Number(s.seat_number) || 0)) + 1
   batchDialogVisible.value = true
 }
 
 async function confirmBatchAdd() {
+  if (!filters.roomId) return ElMessage.warning('请先选择功能房')
+  if (batchForm.rows * batchForm.cols > remaining.value) return ElMessage.warning('新增后座位数不能超过房间容量')
   submitLoading.value = true
   try {
     await createSeats(filters.roomId, batchForm)

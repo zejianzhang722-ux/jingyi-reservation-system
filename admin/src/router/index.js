@@ -1,7 +1,8 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import Layout from '@/components/Layout.vue'
 import { adminChildren, hasRouteRole } from './adminRoutes'
+import { branding } from '@/state/branding'
 
 const routes = [
   {
@@ -29,7 +30,7 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHashHistory(),
   routes
 })
 
@@ -39,7 +40,7 @@ router.onError((error) => {
 })
 
 router.beforeEach((to, from, next) => {
-  document.title = to.meta.title ? `${to.meta.title} - 敬一书院` : '敬一书院'
+  document.title = to.meta.title ? `${to.meta.title} - ${branding.name}` : branding.name
   const token = localStorage.getItem('token')
   const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
   if (token && userInfo.role === 'dorm_manager' && (to.path === '/login' || to.path === '/dashboard')) return next('/verification')

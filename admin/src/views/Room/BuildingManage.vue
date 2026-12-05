@@ -8,13 +8,13 @@
         </el-button>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="name" label="楼栋名称" width="180" />
-        <el-table-column prop="code" label="楼栋编号" width="120" />
-        <el-table-column prop="floors" label="楼层数" width="90" />
-        <el-table-column prop="address" label="地址" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="room_count" label="功能房数量" width="120" />
-        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
+      <admin-data-table table-key="room.buildingmanage.0" :data="tableData" v-loading="loading" stripe>
+        <el-table-column prop="name" label="楼栋名称" width="180" :formatter="$formatAdminCell" />
+        <el-table-column prop="code" label="楼栋编号" width="120" :formatter="$formatAdminCell" />
+        <el-table-column prop="floors" label="楼层数" width="90" :formatter="$formatAdminCell" />
+        <el-table-column prop="address" label="地址" min-width="150" show-overflow-tooltip :formatter="$formatAdminCell" />
+        <el-table-column prop="room_count" label="功能房数量" width="120" :formatter="$formatAdminCell" />
+        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip :formatter="$formatAdminCell" />
         <el-table-column prop="status" label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'danger'" size="small">
@@ -28,7 +28,7 @@
             <el-button type="danger" size="small" link @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
 
       <div class="pagination-wrap">
         <el-pagination
@@ -43,7 +43,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑楼栋' : '新增楼栋'" width="500px" @close="resetForm">
+    <el-dialog append-to-body v-model="dialogVisible" :title="isEdit ? '编辑楼栋' : '新增楼栋'" width="500px" @close="resetForm">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="楼栋名称" prop="name">
           <el-input v-model="form.name" placeholder="请输入楼栋名称" />
@@ -101,8 +101,14 @@ async function loadData() {
   loading.value = true
   try {
     const res = await getBuildings({ page: pagination.page, pageSize: pagination.pageSize })
-    tableData.value = res.data?.list || []
-    pagination.total = res.data?.total || 0
+    if (Array.isArray(res.data)) {
+      pagination.total = res.data.length
+      pagination.page = Math.min(pagination.page, Math.max(1, Math.ceil(pagination.total / pagination.pageSize)))
+      tableData.value = res.data.slice((pagination.page - 1) * pagination.pageSize, pagination.page * pagination.pageSize)
+    } else {
+      tableData.value = res.data?.list || []
+      pagination.total = res.data?.total || 0
+    }
   } catch (e) {
     // handled
   } finally {
@@ -126,7 +132,7 @@ async function handleDelete(row) {
     await ElMessageBox.confirm(`确认删除楼栋"${row.name}"？`, '提示', { type: 'warning' })
     await deleteBuilding(row.id)
     ElMessage.success('删除成功')
-    loadData()
+    await loadData()
   } catch (e) {
     // cancelled
   }
@@ -147,6 +153,7 @@ async function handleSubmit() {
       ElMessage.success('更新成功')
     } else {
       await createBuilding(form)
+      pagination.page = 1
       ElMessage.success('创建成功')
     }
     dialogVisible.value = false

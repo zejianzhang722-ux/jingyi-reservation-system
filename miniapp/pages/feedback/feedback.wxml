@@ -1,5 +1,6 @@
 <view class="container motion-page motion-form">
   <view class="section-title">常见问题</view>
+  <view wx:if="{{helpError}}"><text>{{helpError}}</text><button size="mini" bindtap="loadHelp">重新加载</button></view>
   <view class="faq-list">
     <view class="faq-item" wx:for="{{faqList}}" wx:key="q"
           data-index="{{index}}" bindtap="onFaqToggle">

@@ -1,0 +1,21 @@
+<view class="container {{isAdmin ? 'with-admin-nav' : ''}}">
+  <view class="head">
+    <text class="head-title">消息</text>
+    <text class="head-action" bindtap="onReadAll">全部已读</text>
+  </view>
+  <view wx:if="{{loading}}" class="empty">加载中...</view>
+  <view wx:elif="{{!list.length && !loadError}}" class="empty">暂无消息</view>
+  <view wx:else class="list">
+    <view class="item {{item.unread ? 'item-unread' : ''}}" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="onTapItem">
+      <view class="item-main">
+        <text class="item-title">{{item.title}}</text>
+        <text class="item-content">{{item.content}}</text>
+        <text class="item-time">{{item.timeText}}</text>
+      </view>
+      <view class="dot" wx:if="{{item.unread}}"></view>
+    </view>
+  </view>
+<view wx:if="{{loadError}}" class="empty"><text>{{loadError}}</text><button class="ui-btn ui-btn-ghost" bindtap="onRetry">重新加载</button></view>
+<button wx:if="{{hasMore}}" class="ui-btn ui-btn-ghost" bindtap="onLoadMore" loading="{{loadingMore}}" disabled="{{loadingMore}}">加载更多消息</button>
+</view>
+<admin-nav wx:if="{{isAdmin}}" selected="message" />

@@ -35,8 +35,8 @@ Component({
       }
 
       var policy = bookingPolicy.forRoom(room)
-      if (policy.counselorOnly) { color = '#FA8C16'; text = '仅辅导员预约' }
-      else if (room.status === 'closed' || room.status === 'maintenance' || room.status === 'counselor_only') { color = '#999999'; text = room.status === 'maintenance' ? '维护中' : room.status === 'counselor_only' ? '仅辅导员预约' : '关闭' }
+      if (policy.counselorOnly) { color = '#FA8C16'; text = '仅专项审核人预约' }
+      else if (room.status === 'closed' || room.status === 'maintenance' || room.status === 'counselor_only') { color = '#999999'; text = room.status === 'maintenance' ? '维护中' : room.status === 'counselor_only' ? '仅专项审核人预约' : '关闭' }
       else if (bookingPolicy.blockReason(room, policy.groupOnly ? 'group' : 'personal')) { color = '#999999'; text = '关闭' }
       this.setData({
         statusColor: color,

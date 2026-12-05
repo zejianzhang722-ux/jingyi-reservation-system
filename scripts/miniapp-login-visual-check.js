@@ -22,7 +22,7 @@ assert(fs.existsSync(backgroundPath) && fs.statSync(backgroundPath).size > 0, '�
 assert(wxml.indexOf('/images/brand/jingyi-glass-logo.png') !== -1, '登录页应使用新版玻璃 Logo')
 assert(wxml.indexOf('/images/brand/login-space-bg.png') !== -1, '登录页应使用新版空间背景')
 assert(wxml.indexOf('field-label') !== -1, '输入框应显示固定字段标签')
-assert(wxml.indexOf('学生登录') !== -1 && wxml.indexOf('管理员登录') !== -1, '应保留学生和管理员双登录模式')
+assert(wxml.indexOf('学生登录') !== -1 && wxml.indexOf('data-mode="admin"') !== -1, '应保留学生与协助者双登录模式')
 assert(wxml.indexOf('onStudentIdInput') !== -1 && wxml.indexOf('onCardNoInput') !== -1, '学生登录输入绑定必须保留')
 assert(wxml.indexOf('onUsernameInput') !== -1 && wxml.indexOf('onPasswordInput') !== -1, '管理员登录输入绑定必须保留')
 assert(wxss.indexOf('.particle') === -1, '应移除旧圆形粒子背景')

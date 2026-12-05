@@ -31,38 +31,38 @@
               <el-tag size="small" type="info">仅提供创建与完整性校验</el-tag>
             </div>
           </template>
-          <el-table :data="backupList" v-loading="loading" stripe>
+          <admin-data-table table-key="system.backup.0" :data="backupList" v-loading="loading" stripe>
             <template #empty>
               <el-empty description="暂无真实备份记录；请在具备数据库和备份密钥的环境中创建备份。" />
             </template>
-            <el-table-column label="备份文件" min-width="220" show-overflow-tooltip>
+            <el-table-column prop="fileName" label="备份文件" min-width="220" show-overflow-tooltip>
               <template #default="{ row }">{{ row.fileName || '-' }}</template>
             </el-table-column>
-            <el-table-column label="文件大小" width="120">
+            <el-table-column prop="sizeBytes" label="文件大小" width="120">
               <template #default="{ row }">{{ formatSize(row.sizeBytes) }}</template>
             </el-table-column>
-            <el-table-column label="类型" width="90">
+            <el-table-column prop="triggerType" label="类型" width="90">
               <template #default="{ row }">
                 <el-tag :type="row.triggerType === 'manual' ? '' : 'info'" size="small">{{ row.triggerType === 'manual' ? '手动' : '自动' }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="状态" width="100">
+            <el-table-column prop="status" label="状态" width="100">
               <template #default="{ row }">
                 <el-tag :type="statusMap[row.status]?.type || 'info'" size="small">{{ statusMap[row.status]?.label || '状态待确认' }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="开始时间" width="180">
-              <template #default="{ row }">{{ row.startedAt || '-' }}</template>
+            <el-table-column prop="startedAt" label="开始时间" width="180">
+              <template #default="{ row }">{{ $formatAdminTime(row.startedAt) }}</template>
             </el-table-column>
-            <el-table-column label="完成时间" width="180">
-              <template #default="{ row }">{{ row.finishedAt || '-' }}</template>
+            <el-table-column prop="finishedAt" label="完成时间" width="180">
+              <template #default="{ row }">{{ $formatAdminTime(row.finishedAt) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="130" fixed="right">
               <template #default="{ row }">
                 <el-button type="primary" size="small" link @click="handleVerify(row)" :loading="actionSubmitting" :disabled="actionSubmitting || row.status !== 'success' || !row.fileName">校验</el-button>
               </template>
             </el-table-column>
-          </el-table>
+          </admin-data-table>
         </el-card>
       </el-col>
 

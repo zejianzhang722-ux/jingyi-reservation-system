@@ -17,12 +17,12 @@ function loadPage(name) {
 }
 const rooms = loadPage('admin-rooms'); rooms.onViewDetail({ currentTarget: { dataset: { id: 12 } } });
 assert.match(route, /admin-room-detail/, '房间卡片必须进入管理员管理详情');
-rooms.applyStatusPreset('counselor_only'); assert.equal(rooms.data.filterStatusLabel, '联系辅导员预约');
+rooms.applyStatusPreset('counselor_only'); assert.equal(rooms.data.filterStatusLabel, '联系预约负责人预约');
 assert(rooms.data.typeOptions.length >= 19, '分类需要覆盖实际房间类型');
 const users = loadPage('admin-users').enhanceUsers([{ id: 1, status: 'restricted', credit_score: 0, name: '测试' }]);
 assert.equal(users[0].statusText, '预约受限'); assert.equal(users[0].creditDisplay, 0);
 let component;
-vm.runInNewContext(fs.readFileSync(path.join(root, 'miniapp/components/app-dialog/app-dialog.js'), 'utf8'), { Component: value => { component = value; }, Number, String, Object, Array, Promise });
+vm.runInNewContext(fs.readFileSync(path.join(root, 'miniapp/components/app-dialog/app-dialog.js'), 'utf8'), { Component: value => { component = value; }, require: () => ({ name: '敬一有约' }), Number, String, Object, Array, Promise });
 const dialog = { ...component.methods, data: JSON.parse(JSON.stringify(component.data)), setData(values) { Object.assign(this.data, values); } };
 let result;
 dialog.open({ title: '拒绝预约', content: '请输入拒绝理由', editable: true, success: value => { result = value; } });

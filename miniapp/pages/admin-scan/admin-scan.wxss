@@ -1,4 +1,4 @@
-/* 管理员扫码核验页：只读复用宿管版式的结构，视觉切换到导生会蓝色主题。
+/* 协助者扫码核验页：只读复用现场协助者版式的结构，视觉切换到协作组蓝色主题。
    约束：不使用 * 通配选择器（WXSS 编译报错）；backdrop-filter 必须成对写前缀。 */
 @import "../verification/verification.wxss";
 
@@ -8,7 +8,7 @@
   background: #eef3fb;
 }
 
-/* 主色由宿管的墨绿收敛为导生会蓝 */
+/* 主色由现场协助者的墨绿收敛为协作组蓝 */
 .hero {
   background: linear-gradient(135deg, #003D7A, #0066CC);
 }
@@ -88,7 +88,7 @@ textarea {
   border-radius: var(--btn-radius);
 }
 
-/* 仅覆盖管理员扫码页，宿管原有的大按钮保持不变。 */
+/* 仅覆盖协助者扫码页，现场协助者原有的大按钮保持不变。 */
 button {
   box-sizing: border-box;
   min-height: var(--btn-h-md);

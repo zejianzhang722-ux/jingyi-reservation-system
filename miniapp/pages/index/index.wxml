@@ -1,8 +1,8 @@
-<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
+<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}} {{reducedMotion ? 'motion-reduced' : ''}}">
   <view class="header">
     <view class="header-top">
       <view class="header-brand">
-        <text class="header-logo">敬一书院</text>
+        <text class="header-logo">{{appName}}</text>
         <text class="header-title">功能房预约</text>
       </view>
       <view class="header-user" bindtap="onAvatarTap">
@@ -27,7 +27,7 @@
 
   <view class="offline-tip" wx:if="{{isOffline}}">
     <view class="offline-dot"></view>
-    <text class="offline-text">当前显示本地数据，连接服务器后会自动刷新。</text>
+    <text class="offline-text">暂时无法更新，正在重连；也可下拉重试。</text>
   </view>
 
   <view class="announcement-bar" wx:if="{{announcementText}}">
@@ -36,6 +36,39 @@
       <text class="announcement-text">{{announcementText}}</text>
     </view>
   </view>
+
+  <view class="home-card">
+    <text class="home-heading">我的下一场预约</text>
+    <text wx:if="{{homeLoading}}" class="home-note">正在查询预约…</text>
+    <button wx:elif="{{homeError}}" class="home-action" bindtap="loadHomeSummary">{{homeError}}</button>
+    <block wx:elif="{{nextReservation}}">
+      <text class="home-location">{{nextReservation.location}}</text>
+      <text class="home-note">{{nextReservation.date}}　{{nextReservation.timeText}}</text>
+      <text class="home-status status-{{nextReservation.status}}">{{nextReservation.statusText}}</text>
+      <text class="home-note">{{nextReservation.hint}}</text>
+      <button class="home-action" bindtap="onNextReservation">{{nextReservation.actionText}}</button>
+    </block>
+    <block wx:else>
+      <text class="home-note">暂无即将开始的预约</text>
+      <button class="home-action" bindtap="onRebook">去预约空间</button>
+    </block>
+  </view>
+  <view class="home-card maintenance-card" wx:if="{{maintenanceCancellation}}">
+    <text class="home-heading">空间维护，预约已取消</text>
+    <text class="home-location">{{maintenanceCancellation.location}}</text>
+    <text class="home-note">{{maintenanceCancellation.date}}　{{maintenanceCancellation.timeText}}</text>
+    <text class="home-note">{{maintenanceCancellation.reason}}</text>
+    <button class="home-action" bindtap="onRebook">重新预约</button>
+  </view>
+  <view class="home-card" wx:for="{{homeGroups}}" wx:key="id">
+    <text class="home-heading">{{item.title || item.name || '组团邀请'}}</text>
+    <text class="home-note">{{item.date}}　{{item.startTime}} — {{item.endTime}}</text>
+    <text class="home-status">已确认 {{item.confirmedCount}} 人</text>
+    <view wx:if="{{item.pendingNames.length}}" class="home-note">待确认：<text wx:for="{{item.pendingNames}}" wx:for-item="memberName" wx:key="*this">{{index ? '、' : ''}}{{memberName}}</text></view>
+    <text wx:else class="home-note">所有成员已确认</text>
+    <button class="home-action" data-id="{{item.id}}" bindtap="onHomeGroup">查看组团进度</button>
+  </view>
+  <button wx:if="{{groupTotal > homeGroups.length}}" class="home-action home-more" bindtap="onAllGroups">查看全部 {{groupTotal}} 个组团</button>
 
   <view class="quick-panel">
     <view class="quick-item" bindtap="onSearchTap">
@@ -65,6 +98,11 @@
       </view>
       <text class="category-name">{{item.name}}</text>
       <text class="category-count">{{item.count}} 间</text>
+    </view>
+    <view class="category-item" bindtap="onPosterApply">
+      <view class="category-icon cat-icon cat-icon-poster"></view>
+      <text class="category-name">海报申请</text>
+      <text class="category-count">在线申请</text>
     </view>
   </view>
 

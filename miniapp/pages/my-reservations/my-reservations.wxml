@@ -1,10 +1,24 @@
-<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
+<view class="container {{reducedMotion ? 'motion-reduced' : ''}} motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
   <view class="group-entry" bindtap="onGoGroups">
     <view class="group-entry-left">
       <text class="group-entry-title">我的组团预约</text>
       <text class="group-entry-desc">按整房组团，成员登记参与</text>
     </view>
     <text class="group-entry-arrow">›</text>
+  </view>
+
+  <view class="waitlist-card" wx:if="{{waitlist.length}}">
+    <view class="waitlist-head">
+      <text class="waitlist-title">候补中</text>
+      <text class="waitlist-count">{{waitlist.length}} 个时段</text>
+    </view>
+    <view class="waitlist-item" wx:for="{{waitlist}}" wx:key="id">
+      <view class="waitlist-main">
+        <text class="waitlist-room">{{item.room_name || '功能房'}} · {{item.start_time}}-{{item.end_time}}</text>
+        <text class="waitlist-desc">{{item.date}} ｜ 当前第 {{item.position}} 位 / 共 {{item.total}} 人在排</text>
+      </view>
+      <view class="waitlist-btn" data-id="{{item.id}}" catchtap="onLeaveWaitlist">退出</view>
+    </view>
   </view>
 
   <scroll-view class="tabs-scroll" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
@@ -54,4 +68,6 @@
     <view class="loading-spinner"></view>
     <text class="loading-text">加载中...</text>
   </view>
+  <button wx:if="{{loadError}}" bindtap="loadReservations">{{loadError}}</button>
+  <button wx:elif="{{hasMore && !loading}}" bindtap="onLoadMore">加载更多</button>
 </view>

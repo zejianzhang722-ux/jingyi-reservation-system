@@ -1,15 +1,15 @@
-<view class="container motion-page motion-tab {{pageMotionActive ? 'motion-active' : ''}}">
+<view class="container motion-page motion-tab {{reducedMotion ? 'motion-reduced' : ''}} {{pageMotionActive ? 'motion-active' : ''}}">
   <view class="admin-header">
     <view>
       <text class="admin-title">审批工作台</text>
-      <text class="admin-subtitle">集中处理书院空间预约</text>
+      <text class="admin-subtitle">{{accountLabel}} · 集中处理空间预约</text>
     </view>
     <text class="admin-role">{{roleName}}</text>
   </view>
 
   <view class="queue-tabs">
     <view class="queue-tab {{queueType === 'admin' ? 'active' : ''}}" data-type="admin" bindtap="onQueueChange" aria-role="button" aria-label="切换到预约审核队列">预约审核</view>
-    <view wx:if="{{canSwitchQueue}}" class="queue-tab {{queueType === 'counselor' ? 'active' : ''}}" data-type="counselor" bindtap="onQueueChange" aria-role="button" aria-label="切换到辅导员审核队列">辅导员审核</view>
+    <view wx:if="{{canSwitchQueue}}" class="queue-tab {{queueType === 'counselor' ? 'active' : ''}}" data-type="counselor" bindtap="onQueueChange" aria-role="button" aria-label="切换到重点预约复核队列">重点预约复核</view>
   </view>
 
   <view class="priority-note" wx:if="{{queueType === 'counselor'}}">
@@ -17,60 +17,12 @@
     <text class="priority-note-text">此队列需查看完整申请后审核，不提供快捷通过。</text>
   </view>
 
-  <view class="scan-checkin-card" bindtap="onScanCheckin" aria-role="button" aria-label="扫码签到">
-    <view class="scan-checkin-icon"></view>
-    <view class="scan-checkin-content">
-      <text class="scan-checkin-title">扫码签到</text>
-      <text class="scan-checkin-desc">扫描学生出示的动态二维码</text>
-    </view>
-    <text class="scan-checkin-status">{{scanning ? '扫描中' : '开始扫码'}}</text>
-  </view>
-
-  <view class="stats-grid">
-    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="ordinary" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看普通待审预约">
-      <text class="stat-value">{{hasTrustedStats ? ordinaryPendingCount : '--'}}</text>
-      <text class="stat-label">普通待审</text>
-    </view>
-    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" wx:if="{{canSwitchQueue}}" data-target="priority" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看重点待审预约">
-      <text class="stat-value">{{hasTrustedStats ? counselorPendingCount : '--'}}</text>
-      <text class="stat-label">重点待审</text>
-    </view>
-    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="actionable" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看当前可处理的待审预约">
-      <text class="stat-value">{{hasTrustedStats ? actionablePendingCount : '--'}}</text>
-      <text class="stat-label">可处理待审</text>
-    </view>
-    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="today" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看今日预约">
-      <text class="stat-value">{{hasTrustedStats ? todayReservations : '--'}}</text>
-      <text class="stat-label">今日预约</text>
-    </view>
-    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="inUse" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看使用中的预约">
-      <text class="stat-value">{{hasTrustedStats ? inUseCount : '--'}}</text>
-      <text class="stat-label">使用中</text>
-    </view>
-    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="openRooms" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看开放中的功能房">
-      <text class="stat-value">{{hasTrustedStats ? activeRoomCount : '--'}}</text>
-      <text class="stat-label">开放房间</text>
-    </view>
-    <view class="stat-card metric-card {{hasTrustedStats && feedbackStatus === 'ready' ? '' : 'unavailable'}}" wx:if="{{canManageFeedback}}" data-target="feedback" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看待处理反馈">
-      <text class="stat-value" wx:if="{{feedbackStatus === 'ready'}}">{{feedbackCount}}</text>
-      <text class="stat-unavailable" wx:elif="{{feedbackStatus === 'error'}}">暂不可用</text>
-      <text class="stat-unavailable" wx:else>加载中</text>
-      <text class="stat-label">待处理反馈</text>
-      <view class="ui-btn ui-btn-ghost feedback-retry" wx:if="{{feedbackStatus === 'error'}}" catchtap="onRetryStats" aria-role="button" aria-label="重新加载反馈统计">重新加载</view>
-    </view>
-  </view>
-  <view class="stats-message" wx:if="{{statsStatus === 'loading' && !hasTrustedStats}}">统计加载中，暂不显示未经确认的数字</view>
-  <view class="stats-message" wx:elif="{{statsStatus === 'error'}}">
-    <text>{{statsError}}</text>
-    <view class="ui-btn ui-btn-ghost stats-retry" bindtap="onRetryStats" aria-role="button" aria-label="重新加载统计">重新加载统计</view>
-    <text class="trusted-empty" wx:if="{{!hasTrustedStats}}">暂无可信统计数据</text>
-  </view>
-
   <view class="section-heading">
-    <text class="section-title">{{queueLabel}}</text>
+    <text class="section-title">临近开始待审批 · {{queueLabel}}</text>
     <text class="section-count" wx:if="{{listStatus === 'ready'}}">{{pendingList.length}} 项</text>
   </view>
 
+  <view class="stats-message">按预约开始时间排列，展示最先开始的 10 项；可在其他待办进入完整队列。</view>
   <view class="state-card" wx:if="{{listStatus === 'loading'}}">
     <text class="state-title">正在加载审批列表</text>
     <text class="state-desc">请稍候</text>
@@ -123,6 +75,56 @@
       </view>
     </view>
   </view>
+<view class="section-heading"><text class="section-title">今日现场使用</text></view>
+  <view class="scan-checkin-card" bindtap="onScanCheckin" aria-role="button" aria-label="扫码签到">
+    <view class="scan-checkin-icon"></view>
+    <view class="scan-checkin-content">
+      <text class="scan-checkin-title">扫码签到</text>
+      <text class="scan-checkin-desc">扫描学生出示的动态二维码</text>
+    </view>
+    <text class="scan-checkin-status">{{scanning ? '扫描中' : '开始扫码'}}</text>
+  </view>
+
+<view class="stats-grid">    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="today" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看今日预约">
+      <text class="stat-value">{{hasTrustedStats ? todayReservations : '--'}}</text>
+      <text class="stat-label">今日预约</text>
+    </view>
+    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="inUse" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看使用中的预约">
+      <text class="stat-value">{{hasTrustedStats ? inUseCount : '--'}}</text>
+      <text class="stat-label">使用中</text>
+    </view></view>
+<view class="section-heading"><text class="section-title">其他待办</text></view>
+<view class="stats-grid">    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="ordinary" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看普通待审预约">
+      <text class="stat-value">{{hasTrustedStats ? ordinaryPendingCount : '--'}}</text>
+      <text class="stat-label">普通待审</text>
+    </view>
+    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" wx:if="{{canSwitchQueue}}" data-target="priority" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看重点待审预约">
+      <text class="stat-value">{{hasTrustedStats ? counselorPendingCount : '--'}}</text>
+      <text class="stat-label">重点待审</text>
+    </view>
+    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="actionable" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看当前可处理的待审预约">
+      <text class="stat-value">{{hasTrustedStats ? actionablePendingCount : '--'}}</text>
+      <text class="stat-label">可处理待审</text>
+    </view>
+    <view class="stat-card metric-card {{hasTrustedStats ? '' : 'unavailable'}}" data-target="openRooms" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看开放中的功能房">
+      <text class="stat-value">{{hasTrustedStats ? activeRoomCount : '--'}}</text>
+      <text class="stat-label">开放房间</text>
+    </view>
+    <view class="stat-card metric-card {{hasTrustedStats && feedbackStatus === 'ready' ? '' : 'unavailable'}}" wx:if="{{canManageFeedback}}" data-target="feedback" bindtap="onMetricTap" hover-class="metric-card-pressed" aria-role="button" aria-label="查看待处理反馈">
+      <text class="stat-value" wx:if="{{feedbackStatus === 'ready'}}">{{feedbackCount}}</text>
+      <text class="stat-unavailable" wx:elif="{{feedbackStatus === 'error'}}">暂不可用</text>
+      <text class="stat-unavailable" wx:else>加载中</text>
+      <text class="stat-label">待处理反馈</text>
+      <view class="ui-btn ui-btn-ghost feedback-retry" wx:if="{{feedbackStatus === 'error'}}" catchtap="onRetryStats" aria-role="button" aria-label="重新加载反馈统计">重新加载</view>
+    </view></view>
+  <view class="stats-message" wx:if="{{statsStatus === 'loading' && !hasTrustedStats}}">统计加载中，暂不显示未经确认的数字</view>
+  <view class="stats-message" wx:elif="{{statsStatus === 'error'}}">
+    <text>{{statsError}}</text>
+    <view class="ui-btn ui-btn-ghost stats-retry" bindtap="onRetryStats" aria-role="button" aria-label="重新加载统计">重新加载统计</view>
+    <text class="trusted-empty" wx:if="{{!hasTrustedStats}}">暂无可信统计数据</text>
+  </view>
+
+<view class="state-card"><text class="state-title">管理员提醒</text><text class="state-desc">上方为当前未处理；每日提醒的“今日新增”按当天新申请汇总，与未处理总数不同。</text><view class="ui-btn ui-btn-primary" bindtap="onEnableReminder" aria-role="button">为当前管理员开启提醒</view></view>
 </view>
 <admin-nav selected="home"></admin-nav>
 

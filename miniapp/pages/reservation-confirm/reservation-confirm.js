@@ -1,3 +1,4 @@
+var bookingTime = require('../../utils/booking-time')
 var request = require('../../utils/request')
 var auth = require('../../utils/auth')
 var localData = require('../../utils/local-data')
@@ -50,6 +51,7 @@ Page({
     userInfo: null,
     phone: '',
     cardNo: '',
+    hideCardNo: false,
     agreedRules: false,
     submitting: false,
     canGroupReserve: false,
@@ -78,10 +80,12 @@ Page({
       maxMembers: '4',
       description: ''
     },
-    purposeCategories: ['学术讨论', '项目合作', '课程作业', '社团活动', '其他']
+    purposeCategories: ['学术讨论', '项目合作', '课程作业', '兴趣小组活动', '其他']
   },
 
   onLoad: function (options) {
+    // 已登录时身份已确认，无需再手填一卡通号
+    if (auth.getToken && auth.getToken()) this.setData({ hideCardNo: true })
     var roomIdentity = options.roomId || options.roomName || options.room || options.name || options.roomCode || options.room_number || ''
     var roomId = localData.resolveRoomId(roomIdentity)
     var date = options.date || ''
@@ -216,16 +220,18 @@ Page({
   },
 
   validateForm: function () {
+    var timeError=bookingTime.error({selectedDate:this.data.date,selectedStartHour:Number(this.data.startHour),selectedStartMin:Number(this.data.startMin||0),selectedEndHour:Number(this.data.endHour),selectedEndMin:Number(this.data.endMin||0),room:this.data.room})
+    if(timeError)return timeError
     var blocked = bookingPolicy.blockReason(this.data.room, this.data.reservationMode)
     if (blocked) return blocked
     if (!auth.getToken()) return '登录已过期，请重新登录后再预约'
     if (!Number(this.data.roomId)) return '房间信息异常，请返回重新选择功能房'
-    if (!this.data.agreedRules) return '请先阅读并同意管理制度'
+    if (!this.data.agreedRules) return '请先阅读并同意使用须知'
     if (!/^\d{11}$/.test(this.data.phone)) return '请输入11位手机号'
-    if (!/^\d{6}$/.test(this.data.cardNo)) return '请输入6位一卡通号'
+    if (!this.data.hideCardNo && !/^\d{6}$/.test(this.data.cardNo)) return '请输入6位一卡通号'
     var room = this.data.room
     var isStudyRoom = room && (room.type === 'study_room' || room.type === 'study')
-    if (isStudyRoom && !this.data.seatId) return '请选择座位'
+    if (isStudyRoom && this.data.reservationMode !== 'group' && !this.data.seatId) return '请选择座位'
     if (this.data.reservationMode === 'group') {
       if (!this.data.canGroupReserve || !supportsGroupReservation(room)) return '当前功能房不支持组团预约'
       if (!String(this.data.groupFields.title || '').trim()) return '请填写组团标题'
@@ -305,6 +311,8 @@ Page({
 
   onSubmit: function () {
     if (this.data.submitting) return
+    // 订阅授权必须在点击调用栈里、且放在校验之前，否则校验拦截时不会弹窗
+    try { subscribeMessage.requestReservationSubscribe() } catch (error) { console.log('预约授权跳过', error && error.errMsg) }
     var error = this.validateForm()
     if (error) {
       if (error.indexOf('登录') !== -1) {
@@ -322,6 +330,12 @@ Page({
       return
     }
 
+    if (this.data.reservationMode === 'group') {
+      var draft = this.buildGroupPayload()
+      var query = Object.keys(draft).map(function(key) { return encodeURIComponent(key) + '=' + encodeURIComponent(draft[key]) }).join('&')
+      wx.navigateTo({ url: '/pages/group-reserve/group-reserve?' + query })
+      return
+    }
     var that = this
     this.setData({ submitting: true })
     var isGroup = this.data.reservationMode === 'group'
@@ -330,7 +344,6 @@ Page({
     request.post(endpoint, payload).then(function (res) {
       that.setData({ submitting: false })
       wx.showToast({ title: isGroup ? '组团创建成功' : '预约成功', icon: 'success' })
-      subscribeMessage.requestReservationSubscribe()
       setTimeout(function () {
         wx.redirectTo({
           url: isGroup

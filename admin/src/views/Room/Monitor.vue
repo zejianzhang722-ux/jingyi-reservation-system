@@ -3,12 +3,12 @@
     <el-card shadow="never" class="filter-card">
       <el-form :model="filters" inline>
         <el-form-item label="楼栋">
-          <el-select v-model="filters.buildingId" placeholder="全部楼栋" clearable style="width: 150px" @change="loadRooms">
+          <el-select v-model="filters.buildingId" placeholder="全部楼栋" clearable style="width: 150px" @change="refreshRooms">
             <el-option v-for="b in buildingOptions" :key="b.id" :label="b.name" :value="b.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="类型">
-          <el-select v-model="filters.type" placeholder="全部类型" clearable style="width: 140px" @change="loadRooms">
+          <el-select v-model="filters.type" placeholder="全部类型" clearable style="width: 140px" @change="refreshRooms">
             <el-option label="自习室" value="study_room" />
             <el-option label="共享空间" value="seminar_room" />
             <el-option label="影音室" value="media_room" />
@@ -24,12 +24,12 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadRooms">刷新</el-button>
+          <el-button type="primary" @click="refreshRooms">刷新</el-button>
         </el-form-item>
         <el-form-item>
-          <el-tooltip :content="socketStatusMessage" placement="bottom">
-            <el-tag :type="socketConnected ? 'success' : 'danger'">
-              {{ socketConnected ? '实时更新正常' : '实时更新暂不可用' }}
+          <el-tooltip :content="refreshStatusMessage" placement="bottom">
+            <el-tag :type="autoRefreshActive ? 'success' : 'danger'">
+              {{ autoRefreshActive ? '每 30 秒自动刷新' : '自动刷新已暂停' }}
             </el-tag>
           </el-tooltip>
         </el-form-item>
@@ -40,7 +40,7 @@
       <el-card v-for="room in rooms" :key="room.id" shadow="hover" class="room-card" @click="showTimeline(room)">
         <div class="room-header">
           <span class="room-name">{{ room.name }}</span>
-          <el-tag :type="getRoomStatusType(room.currentStatus || room.status)" size="small">{{ getRoomStatusLabel(room.currentStatus || room.status) }}</el-tag>
+          <el-tag :type="getRoomStatusType(room.currentStatus || (room.actualStatus || room.status))" size="small">{{ getRoomStatusLabel(room.currentStatus || (room.actualStatus || room.status)) }}</el-tag>
         </div>
         <div class="room-info">
           <span class="room-type">{{ getTypeLabel(room.type) }}</span>
@@ -63,11 +63,11 @@
       </el-card>
     </div>
 
-    <el-dialog v-model="timelineDialogVisible" :title="`${currentRoom?.name || ''} - 今日使用安排`" width="860px">
+    <el-dialog append-to-body v-model="timelineDialogVisible" :title="`${currentRoom?.name || ''} - 今日使用安排`" width="860px">
       <div class="timeline-overview">
         <div><span>日期</span><strong>{{ timelineDate }}</strong></div>
         <div><span>开放时间</span><strong>{{ roomOpeningHours }}</strong></div>
-        <div><span>当前状态</span><strong>{{ getRoomStatusLabel(currentRoom?.currentStatus || currentRoom?.status) }}</strong></div>
+        <div><span>当前状态</span><strong>{{ getRoomStatusLabel(currentRoom?.currentStatus || currentRoom?.actualStatus || currentRoom?.status) }}</strong></div>
         <div>
           <span>{{ timelineView.summary.reservationCountReliable ? '预约数量' : '占用时段' }}</span>
           <strong>{{ timelineView.summary.reservationCountReliable ? timelineView.summary.reservationCount : `${timelineView.summary.busySlotCount} 个` }}</strong>
@@ -111,22 +111,23 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
-import { io } from 'socket.io-client'
 import { getList, getTimeline, getBuildings } from '@/api/room'
 import { buildMiniTimeline, buildTimelineView, createTimelineRequestCoordinator } from '@/utils/roomTimeline'
+
+const REFRESH_INTERVAL_MS = 30000
 
 const filters = reactive({ buildingId: '', type: '' })
 const rooms = ref([])
 const buildingOptions = ref([])
-const socketConnected = ref(false)
-const socketStatusMessage = ref('实时连接尚未建立')
+const autoRefreshActive = ref(false)
+const refreshStatusMessage = ref('正在加载场地状态')
 const timelineDialogVisible = ref(false)
 const currentRoom = ref(null)
 const timelineLoading = ref(false)
 const timelineError = ref(false)
 const timelineView = ref(buildTimelineView([]))
 const timelineDate = ref('')
-let socket = null
+let refreshTimer = null
 const timelineRequestCoordinator = createTimelineRequestCoordinator({
   load: ({ roomId, date }) => getTimeline(roomId, { date }),
   onStart: () => {
@@ -189,16 +190,26 @@ function normalizeRoom(room) {
 async function loadRooms() {
   try {
     const res = await getList({ buildingId: filters.buildingId, type: filters.type, pageSize: 100 })
-    rooms.value = (res.data?.list || []).map(normalizeRoom)
+    const date = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+    const now = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())
+    rooms.value = await Promise.all((res.data?.list || []).map(async room => {
+      const {data} = await getTimeline(room.id,{date})
+      const slots = buildTimelineView(data).slots
+      const current = slots.find(slot=>slot.time<=now && now<slot.endTime)
+      return {...normalizeRoom({...room,timeline:data.timeline}), currentStatus:(room.actualStatus || room.status)!=='open'?(room.actualStatus || room.status):current?.status==='using'?'using':current?.status==='reserved'?'reserved':'free'}
+    }))
+    if(currentRoom.value) currentRoom.value=rooms.value.find(r=>r.id===currentRoom.value.id)||currentRoom.value
+    return true
   } catch (e) {
     // Keep the last successful snapshot visible during a transient refresh failure.
+    return false
   }
 }
 
 async function loadBuildings() {
   try {
     const res = await getBuildings({ pageSize: 100 })
-    buildingOptions.value = res.data?.list || []
+    buildingOptions.value = res.data?.list || res.data || []
   } catch (e) {
     // Keep the last successful options visible during a transient refresh failure.
   }
@@ -227,51 +238,46 @@ function retryTimeline() {
   loadTimeline()
 }
 
-function initSocket() {
-  const token = localStorage.getItem('token') || ''
-  if (!token) {
-    socketConnected.value = false
-    socketStatusMessage.value = '实时更新暂不可用，请重新登录'
+async function refreshRooms() {
+  if (!localStorage.getItem('token')) {
+    autoRefreshActive.value = false
+    refreshStatusMessage.value = '自动刷新已暂停，请重新登录'
     return
   }
+  const ok = await loadRooms()
+  autoRefreshActive.value = ok
+  refreshStatusMessage.value = ok ? '场地状态每 30 秒自动刷新' : '本次刷新失败，显示上次结果'
+}
 
-  socket = io(window.location.origin, {
-    path: '/socket.io',
-    transports: ['websocket'],
-    auth: (callback) => callback({ token: localStorage.getItem('token') || '' }),
-    reconnectionAttempts: 5,
-    timeout: 8000
-  })
-  socket.on('connect', () => {
-    socketConnected.value = true
-    socketStatusMessage.value = '场地状态将自动更新'
-  })
-  socket.on('disconnect', (reason) => {
-    socketConnected.value = false
-    socketStatusMessage.value = '实时更新已暂停'
-  })
-  socket.on('connect_error', (error) => {
-    socketConnected.value = false
-    socketStatusMessage.value = '实时更新暂不可用'
-  })
-  socket.on('socket-error', (error) => {
-    socketStatusMessage.value = '实时更新暂不可用'
-  })
-  socket.on('room-status-update', (data) => {
-    const idx = rooms.value.findIndex(r => r.id === data.roomId)
-    if (idx !== -1) rooms.value[idx] = normalizeRoom({ ...rooms.value[idx], ...data })
-  })
+function stopAutoRefresh() {
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
+  }
+}
+
+function startAutoRefresh() {
+  stopAutoRefresh()
+  refreshRooms()
+  refreshTimer = setInterval(refreshRooms, REFRESH_INTERVAL_MS)
+}
+
+// 页面切到后台时停掉轮询，避免无意义请求；回到前台立即刷新一次再继续
+function handleVisibilityChange() {
+  if (document.hidden) stopAutoRefresh()
+  else startAutoRefresh()
 }
 
 onMounted(() => {
-  loadRooms()
   loadBuildings()
-  initSocket()
+  startAutoRefresh()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onBeforeUnmount(() => {
+  stopAutoRefresh()
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   timelineRequestCoordinator.invalidate()
-  socket?.disconnect()
 })
 </script>
 

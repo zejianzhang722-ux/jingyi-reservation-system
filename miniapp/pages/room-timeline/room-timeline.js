@@ -1,5 +1,7 @@
+var bookingTime = require('../../utils/booking-time')
 var rulesPresenter = require('../../utils/rules-presenter')
 var request = require('../../utils/request')
+var subscribeMessage = require('../../services/subscribeMessage')
 var util = require('../../utils/util')
 var localData = require('../../utils/local-data')
 var bookingPolicy = require('../../utils/room-booking-policy')
@@ -12,6 +14,11 @@ Page({
     timeline: [],
     seats: [],
     myReservations: [],
+    slotBlocks: [],
+    slotFreeCount: 0,
+    openHourText: '08:00',
+    closeHourText: '23:00',
+    selectedSlotKey: '',
     showTimePicker: false,
     selectedStartHour: null,
     selectedStartMin: 0,
@@ -32,7 +39,7 @@ Page({
     selectedSeat: null,
     isToday: true,
     showRulesModal: true,
-    rulesContent: '', rulesSections: [],
+    bookingDays: 1, rulesLoaded:false, rulesContent: '', rulesSections: [],
     rulesScrolledToBottom: false,
     rulesCountdown: 5,
     rulesAgreed: false,
@@ -52,7 +59,7 @@ Page({
     this.setData({ roomId: roomId, selectedDate: today, isToday: true })
     this.setData({ reservationMode: options.reservationMode === 'group' ? 'group' : 'personal' })
     var roomType = options.roomType ? decodeURIComponent(options.roomType) : ''
-    var rulesContent = localData.getRulesByRoomType(roomType)
+    var rulesContent = '正在加载房间开放规则…'
     this.setData({
       rulesContent: rulesContent, rulesSections: rulesPresenter.sections(rulesContent),
       showRulesModal: true,
@@ -66,6 +73,7 @@ Page({
 
   loadRoomInfo: function (roomId) {
     var that = this
+    request.get('/rules', {roomId:roomId}).then(function(data){that.setData({bookingDays:Number((data.rules||{}).advanceDays ?? 3)+1,rulesLoaded:true,rulesContent:data.content || '',rulesSections:data.sections || rulesPresenter.sections(data.content || '')})}).catch(function(){that.setData({rulesLoaded:false,rulesContent:'开放规则加载失败，请返回后重试。',rulesSections:[]})})
     request.get('/room/' + roomId).then(function (data) {
       data = that.applyRoomPolicy(data)
       var openEnd = data.open_end_time || '23:00'
@@ -74,7 +82,7 @@ Page({
       if (closeM > 0) closeH = closeH + 1
       that.setData({
         room: data,
-        rulesContent: localData.getRulesByRoomType(data.type), rulesSections: rulesPresenter.sections(localData.getRulesByRoomType(data.type)),
+
         openHour: parseInt((data.open_start_time || '08:00').split(':')[0]),
         closeHour: closeH,
         maxHours: data.max_duration ? Math.floor(data.max_duration / 60) : 4,
@@ -93,7 +101,7 @@ Page({
         if (closeM > 0) closeH = closeH + 1
         that.setData({
           room: data,
-          rulesContent: localData.getRulesByRoomType(data.type), rulesSections: rulesPresenter.sections(localData.getRulesByRoomType(data.type)),
+
           openHour: parseInt((data.open_start_time || '08:00').split(':')[0]),
           closeHour: closeH,
           maxHours: data.max_duration ? Math.floor(data.max_duration / 60) : 4,
@@ -129,7 +137,10 @@ Page({
       var apiTimeline = data.timeline || []
       var seats = []
       var reservations = []
-      if (apiTimeline.length > 0 && apiTimeline[0].seats) {
+      // 注意：房间类接口会返回 seats: []（空数组是「真」），必须判断长度，
+      // 否则会走座位分支把所有占用都丢掉，导致已预约时段仍显示为空闲。
+      var hasSeats = apiTimeline.some(function (slot) { return Array.isArray(slot.seats) && slot.seats.length > 0 })
+      if (apiTimeline.length > 0 && hasSeats) {
         var seatMap = {}
         apiTimeline.forEach(function (slot) {
           if (slot.seats) {
@@ -174,7 +185,7 @@ Page({
         seats: seats,
         myReservations: reservations.filter(function (r) { return r.isMine }),
         loading: false
-      })
+      }, function () { that.buildSlotBlocks() })
       that.scrollToCurrentTime()
     }).catch(function () {
       var fallbackData = localData.generateLocalTimeline(that.data.roomId, that.data.selectedDate)
@@ -199,7 +210,7 @@ Page({
         seats: seats,
         myReservations: [],
         loading: false
-      })
+      }, function () { that.buildSlotBlocks() })
       that.scrollToCurrentTime()
     })
   },
@@ -220,36 +231,7 @@ Page({
     })
   },
 
-  computeHourLists: function () {
-    var startHourList = []
-    for (var i = this.data.openHour; i < this.data.closeHour; i++) {
-      startHourList.push((i < 10 ? '0' + i : '' + i) + ':00')
-      startHourList.push((i < 10 ? '0' + i : '' + i) + ':30')
-    }
-    var endHourList = []
-    var startH = this.data.selectedStartHour != null ? this.data.selectedStartHour : this.data.openHour
-    var startM = this.data.selectedStartMin || 0
-    var startTotalMin = startH * 60 + startM
-    for (var i = this.data.openHour; i <= this.data.closeHour; i++) {
-      if (i * 60 > startTotalMin) endHourList.push((i < 10 ? '0' + i : '' + i) + ':00')
-      if (i * 60 + 30 > startTotalMin && i < this.data.closeHour) endHourList.push((i < 10 ? '0' + i : '' + i) + ':30')
-    }
-    var startIdx = 0
-    for (var i = 0; i < startHourList.length; i++) {
-      var parts = startHourList[i].split(':')
-      if (parseInt(parts[0]) === startH && parseInt(parts[1]) === startM) {
-        startIdx = i
-        break
-      }
-    }
-    this.setData({
-      startHourList: startHourList,
-      endHourList: endHourList,
-      startHourIndex: startIdx,
-      endHourIndex: 0
-    })
-    this.updateTimeDisplay()
-  },
+  computeHourLists: bookingTime.compute,
 
   updateTimeDisplay: function () {
     var startH = this.data.selectedStartHour != null ? this.data.selectedStartHour : this.data.openHour
@@ -280,6 +262,76 @@ Page({
       loading: true
     })
     this.loadTimeline()
+  },
+
+  // 无座位房间的时段卡片：把整天切成 30 分钟块并合并同状态区间
+  buildSlotBlocks: function () {
+    var that = this
+    var openHour = Number(this.data.openHour) || 8
+    var closeHour = Number(this.data.closeHour) || 23
+    var timeline = this.data.timeline || []
+    var now = new Date()
+    var nowValue = this.data.isToday ? now.getHours() + now.getMinutes() / 60 : -1
+    var pad = function (value) { return String(Math.floor(value)).padStart(2, '0') + ':' + String(Math.round((value % 1) * 60)).padStart(2, '0') }
+    var raw = []
+    for (var start = openHour; start < closeHour; start += 0.5) {
+      var end = Math.min(start + 0.5, closeHour)
+      var busy = timeline.filter(function (item) { return item.startHour < end && item.endHour > start })
+      var status = (nowValue >= 0 && end <= nowValue) ? 'past' : (busy.some(function (item) { return item.isMine }) ? 'mine' : (busy.length ? 'busy' : 'free'))
+      raw.push({ start: start, end: end, status: status })
+    }
+    var merged = []
+    raw.forEach(function (item) {
+      var last = merged[merged.length - 1]
+      if (last && last.status === item.status && Math.abs(last.end - item.start) < 0.001) last.end = item.end
+      else merged.push({ start: item.start, end: item.end, status: item.status })
+    })
+    var LABEL = { free: '可预约', busy: '已被预约', mine: '我的预约', past: '已过时段' }
+    var BADGE = { free: '可约', busy: '占用', mine: '我的', past: '过期' }
+    var blocks = merged.map(function (item) {
+      return {
+        key: item.start + '-' + item.end,
+        startHour: Math.floor(item.start),
+        startMin: Math.round((item.start % 1) * 60),
+        status: item.status,
+        label: pad(item.start) + ' - ' + pad(item.end),
+        desc: LABEL[item.status],
+        badge: BADGE[item.status]
+      }
+    })
+    this.setData({
+      slotBlocks: blocks,
+      slotFreeCount: blocks.filter(function (item) { return item.status === 'free' }).length,
+      openHourText: pad(openHour),
+      closeHourText: pad(closeHour)
+    })
+  },
+
+  // 点击空闲时段直接拉起时间选择，预填开始时间与一小时时长
+  onSlotTap: function (e) {
+    var blocked = bookingPolicy.blockReason(this.data.room, this.data.reservationMode)
+    if (blocked) { wx.showToast({ title: blocked, icon: 'none' }); return }
+    var dataset = e.currentTarget.dataset
+    var key = dataset.key
+    var block = (this.data.slotBlocks || []).filter(function (item) { return item.key === key })[0]
+    if (!block || block.status !== 'free') {
+      wx.showToast({ title: block && block.status === 'mine' ? '这是你自己的预约时段' : '该时段不可预约', icon: 'none' })
+      return
+    }
+    var startH = Number(dataset.start) || 0
+    var startM = Number(dataset.min) || 0
+    var endTotal = startH * 60 + startM + 60
+    this.setData({
+      showTimePicker: true,
+      selectedSlotKey: key,
+      selectedSeatName: '',
+      selectedSeat: null,
+      selectedStartHour: startH,
+      selectedStartMin: startM,
+      selectedEndHour: Math.floor(endTotal / 60),
+      selectedEndMin: endTotal % 60
+    })
+    this.computeHourLists()
   },
 
   onTimelineSelect: function (e) {
@@ -316,31 +368,51 @@ Page({
     this.computeHourLists()
   },
 
-  onStartHourChange: function (e) {
-    var idx = Number(e.detail.value)
-    var selected = this.data.startHourList[idx]
-    if (!selected) return
-    var parts = selected.split(':')
-    this.setData({
-      selectedStartHour: parseInt(parts[0]),
-      selectedStartMin: parseInt(parts[1])
-    })
-    this.computeHourLists()
-  },
+  onStartHourChange: function(e){bookingTime.change(this,e,true)},
+  onEndHourChange: function(e){bookingTime.change(this,e,false)},
 
-  onEndHourChange: function (e) {
-    var idx = Number(e.detail.value)
-    var selected = this.data.endHourList[idx]
-    if (!selected) return
-    var parts = selected.split(':')
-    this.setData({
-      selectedEndHour: parseInt(parts[0]),
-      selectedEndMin: parseInt(parts[1])
+
+  // 时段已满时引导加入候补，转正后走正常预约与通知
+  offerWaitlist: function (startTotalMin, endTotalMin) {
+    // 极简环境下没有 showModal（如自动化脚本），退化回提示，避免阻断流程
+    if (typeof wx.showModal !== 'function') {
+      wx.showToast({ title: '所选时段不可预约，请选择空闲时段', icon: 'none' })
+      return
+    }
+    var that = this
+    var pad = function (n) { return String(n).padStart(2, '0') }
+    var startTime = pad(Math.floor(startTotalMin / 60)) + ':' + pad(startTotalMin % 60)
+    var endTime = pad(Math.floor(endTotalMin / 60)) + ':' + pad(endTotalMin % 60)
+    subscribeMessage.requestSubscribe(['WAITLIST'])
+    wx.showModal({
+      title: '该时段已满',
+      content: '可以加入候补，有人取消时会按排队顺序自动递补，并用订阅消息通知你。',
+      confirmText: '加入候补',
+      cancelText: '换个时段',
+      success: function (res) {
+        if (!res.confirm) return
+        request.post('/reservation/waitlist', {
+          roomId: that.data.roomId,
+          date: that.data.selectedDate,
+          startTime: startTime,
+          endTime: endTime,
+          participants: 1,
+          purpose: '候补预约'
+        }).then(function (data) {
+          that.setData({ showTimePicker: false })
+
+          wx.showModal({ title: '已加入候补', content: '当前排在第 ' + ((data && data.position) || 1) + ' 位，有人取消会自动递补。', showCancel: false })
+        }).catch(function (error) {
+          wx.showToast({ title: (error && error.message) || '加入候补失败', icon: 'none' })
+        })
+      }
     })
-    this.updateTimeDisplay()
   },
 
   onConfirmTime: function () {
+    var timeError=bookingTime.error(this.data)
+    if(timeError){wx.showToast({title:timeError,icon:'none'});return}
+
     var blocked = bookingPolicy.blockReason(this.data.room, this.data.reservationMode)
     if (blocked) { wx.showToast({ title: blocked, icon: 'none' }); return }
     var startTotalMin = this.data.selectedStartHour * 60 + (this.data.selectedStartMin || 0)
@@ -350,7 +422,7 @@ Page({
     var overlap = (this.data.timeline || []).some(function (slot) {
       return (!slot.seatId || String(slot.seatId) === String(selectedSeat)) && slot.startHour * 60 < endTotalMin && slot.endHour * 60 > startTotalMin
     })
-    if (overlap) { wx.showToast({ title: '所选时段不可预约，请选择空闲时段', icon: 'none' }); return }
+    if (overlap) { this.offerWaitlist(startTotalMin, endTotalMin); return }
     if (durationMin > this.data.maxHours * 60) {
       wx.showToast({ title: '超出单次预约时长上限（' + this.data.maxHours + '小时），请重新选择', icon: 'none' })
       return
@@ -425,7 +497,7 @@ Page({
 
   onRulesAgreeChange: function () {
     if (!this.data.rulesScrolledToBottom) {
-      wx.showToast({ title: '请先阅读完管理制度', icon: 'none' })
+      wx.showToast({ title: '请先阅读完使用须知', icon: 'none' })
       return
     }
     if (this.data.rulesCountdown > 0) {
@@ -436,6 +508,7 @@ Page({
   },
 
   onRulesConfirm: function () {
+    if (!this.data.rulesLoaded) { wx.showToast({title:'请等待开放规则加载完成',icon:'none'});return }
     if (!this.data.rulesAgreed) {
       wx.showToast({ title: '请勾选确认', icon: 'none' })
       return

@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict'),management=require('../miniapp/cloudfunctions/reservationApi/management')
+const calls=[],rooms=Array.from({length:20},(_,i)=>({id:i+1,name:'room'+i,type:'study_room',status:'open',building_id:1}))
+const store={async list(name){calls.push(name);return name==='rooms'?rooms:name==='buildings'?[{id:1,name:'C'}]:[]},async get(name,id){calls.push(name+'/'+id);return name==='system_config'?{value:{advanceDays:2}}:rooms.find(r=>r.id==id)}}
+const s={store,fail(message,status){throw Object.assign(Error(message),{status})}}
+const call=path=>management({method:'GET',path,query:{},user:{id:1,role:'student'}},s)
+;(async()=>{await call('/room/announcements');assert.deepEqual(calls,['announcements'],'announcement should not read every room');calls.length=0;const list=await call('/room');assert.equal(list.length,20);assert.equal(calls.filter(n=>n==='system_config/reservation').length,1,'read defaults once per list');assert.equal(list[0].effectiveRules.advanceDays,2);calls.length=0;await call('/room/2');assert(!calls.includes('rooms'),'detail must not scan all rooms');console.log('room read efficiency: lightweight announcements, single rule read and direct detail passed')})().catch(e=>{console.error(e);process.exitCode=1})

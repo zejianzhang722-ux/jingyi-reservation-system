@@ -1,4 +1,5 @@
 <view class="page motion-page motion-stack">
+  <button wx:if="{{fromNotice}}" class="ui-btn ui-btn-ghost" bindtap="onNoticeHome">返回管理首页</button>
   <view class="page-header">
     <text class="page-title">待审核海报</text>
     <text class="page-subtitle">请核对投放内容与时间，再完成审核</text>
@@ -11,7 +12,7 @@
 
   <view class="state-card error-state" wx:if="{{!loading && error}}">
     <text class="state-title">海报审核暂时未能加载</text>
-    <text class="state-note">请检查网络后重试</text>
+    <text class="state-note">{{error}}</text>
     <button class="ui-btn retry-button" bindtap="onRetry">重新加载</button>
   </view>
 
@@ -28,7 +29,7 @@
       <image wx:if="{{item.previewUrl && !item.imageFailed}}" class="poster-preview" src="{{item.previewUrl}}" mode="aspectFill" data-id="{{item.id}}" bindtap="onPreview" binderror="onImageError" /><view class="poster-image-empty" wx:else><text>{{item.imageFailed ? "图片暂时无法加载" : "申请人未上传海报图片"}}</text></view>
       <view class="info-grid">
         <view class="info-row">
-          <text class="info-label">申请组织</text>
+          <text class="info-label">发起方</text>
           <text class="info-value">{{item.organization || '-'}}</text>
         </view>
         <view class="info-row">

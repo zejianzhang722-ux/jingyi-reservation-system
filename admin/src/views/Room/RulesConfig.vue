@@ -1,231 +1,24 @@
 <template>
-  <div class="page-container">
-    <el-card shadow="never" class="filter-card">
-      <el-form :model="filters" inline>
-        <el-form-item label="功能房">
-          <el-select v-model="filters.roomId" placeholder="请选择功能房" style="width: 200px" @change="loadRules">
-            <el-option v-for="r in roomOptions" :key="r.id" :label="r.name" :value="r.id" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <el-card shadow="never" v-if="filters.roomId">
-      <div class="table-header">
-        <span class="table-title">规则配置</span>
-        <el-button type="primary" :loading="saveLoading" @click="handleSave">保存配置</el-button>
-      </div>
-
-      <el-form :model="form" label-width="140px" class="rules-form">
-        <el-divider content-position="left">开放时间</el-divider>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="开放开始时间">
-              <el-time-picker v-model="form.openTime" format="HH:mm" value-format="HH:mm" placeholder="选择时间" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="开放结束时间">
-              <el-time-picker v-model="form.closeTime" format="HH:mm" value-format="HH:mm" placeholder="选择时间" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">预约限制</el-divider>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="最短预约时长(分钟)">
-              <el-input-number v-model="form.minDuration" :min="30" :step="30" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="最长预约时长(分钟)">
-              <el-input-number v-model="form.maxDuration" :min="30" :step="30" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="同类每日上限(次)">
-              <el-input-number :model-value="3" disabled style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="提前预约天数">
-              <el-input-number v-model="form.advanceDays" :min="0" :max="14" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-alert title="按预约所选日期，同一种功能房最多3次；取消或拒绝后释放次数。所有功能房及参加的组团时间不得重叠。" type="info" :closable="false" />
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="每周预约上限(次)">
-              <el-input-number v-model="form.weeklyLimit" :min="1" :max="50" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="时间槽间隔(分钟)">
-              <el-input-number v-model="form.slotInterval" :min="30" :step="30" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">审核设置</el-divider>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="是否需要审核">
-              <el-switch v-model="form.needApproval" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="是否需要辅导员审批">
-              <el-switch v-model="form.needCounselorApproval" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">签到设置</el-divider>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="是否需要签到">
-              <el-switch v-model="form.needCheckin" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="签到时间范围(分钟)">
-              <el-input-number v-model="form.checkinWindow" :min="5" :max="60" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">爽约设置</el-divider>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="爽约扣分">
-              <el-input-number v-model="form.noshowPenalty" :min="0" :max="100" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="爽约封禁次数">
-              <el-input-number v-model="form.noshowBanThreshold" :min="1" :max="10" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">开放日期</el-divider>
-        <el-form-item label="每周开放日">
-          <el-checkbox-group v-model="form.openDays">
-            <el-checkbox :label="1" value="1">周一</el-checkbox>
-            <el-checkbox :label="2" value="2">周二</el-checkbox>
-            <el-checkbox :label="3" value="3">周三</el-checkbox>
-            <el-checkbox :label="4" value="4">周四</el-checkbox>
-            <el-checkbox :label="5" value="5">周五</el-checkbox>
-            <el-checkbox :label="6" value="6">周六</el-checkbox>
-            <el-checkbox :label="0" value="0">周日</el-checkbox>
-          </el-checkbox-group>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <el-card shadow="never" v-else>
-      <el-empty description="请先选择功能房" />
-    </el-card>
-  </div>
+<div class="page-container"><el-card v-if="!embedded" shadow="never"><el-select v-model="selectedId" placeholder="请选择功能房" filterable @change="loadRules"><el-option v-for="r in rooms" :key="r.id" :value="r.id" :label="r.name" /></el-select></el-card>
+<el-card v-if="selectedId" shadow="never"><el-alert v-if="loadError" :title="loadError" type="error" :closable="false"/><el-button v-if="loadError" @click="loadRules">重新加载规则</el-button><p v-if="rulesLoading">正在加载房间规则…</p><el-form :disabled="rulesLoading || !!loadError || saveLoading" label-width="170px" style="max-width:700px">
+<RoomRulesFields :form="form" :values="values" v-model:inherit="inherit" :defaults="defaults" :study="study"/><el-alert title="信用分允许的预约范围与房间规则同时生效，以较严格的范围为准。定时维护请在调整状态中设置。" type="info" :closable="false" /><el-form-item><el-button type="primary" :loading="saveLoading" :disabled="rulesLoading || !!loadError || String(loadedId) !== String(selectedId)" @click="handleSave">保存配置</el-button></el-form-item></el-form></el-card><el-empty v-else description="请先选择功能房" /></div>
 </template>
-
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { getList, updateRules } from '@/api/room'
+import RoomRulesFields from './RoomRulesFields.vue'
+import { useRoute } from 'vue-router'
+import { getList, getDetail, updateRules } from '@/api/room'
 import { ElMessage } from 'element-plus'
+const props=defineProps({roomId:[String,Number],embedded:Boolean})
+const route=useRoute(), rooms=ref([]), selectedId=ref(props.roomId||''), saveLoading=ref(false), study=ref(false), inherit=ref(true), defaults=ref({})
+const rulesLoading=ref(false), loadError=ref(''), loadedId=ref(null)
+let loadVersion=0
+const fields=[{key:'advanceDays',label:'提前预约天数'},{key:'checkinBeforeMinutes',label:'签到提前分钟数'},{key:'checkinAfterMinutes',label:'签到延后分钟数'},{key:'invitationMinutes',label:'组团确认分钟数'}]
+const values=reactive({advanceDays:3,checkinBeforeMinutes:15,checkinAfterMinutes:15,invitationMinutes:30,openWeekdays:[0,1,2,3,4,5,6],checkinMethods:['qrcode','photo']})
+const form=reactive({open_start_time:'08:00',open_end_time:'22:00',max_duration:180,require_approval:true,require_counselor:false,booking_mode:'both'})
 
-const roomOptions = ref([])
-const saveLoading = ref(false)
-const filters = reactive({ roomId: '' })
-
-const form = reactive({
-  openTime: '08:00',
-  closeTime: '22:00',
-  minDuration: 60,
-  maxDuration: 180,
-  dailyLimit: 3,
-  advanceDays: 3,
-  weeklyLimit: 10,
-  slotInterval: 60,
-  needApproval: true,
-  needCounselorApproval: false,
-  needCheckin: true,
-  checkinWindow: 15,
-  noshowPenalty: 10,
-  noshowBanThreshold: 3,
-  openDays: ['1', '2', '3', '4', '5']
-})
-
-async function loadRooms() {
-  try {
-    const res = await getList({ pageSize: 100 })
-    roomOptions.value = res.data?.list || []
-  } catch (e) {
-    // handled
-  }
-}
-
-async function loadRules() {
-  if (!filters.roomId) return
-  try {
-    const res = await getList({ id: filters.roomId })
-    const room = res.data
-    if (room?.rules) {
-      Object.assign(form, room.rules)
-    }
-  } catch (e) {
-    // handled
-  }
-}
-
-async function handleSave() {
-  if (saveLoading.value) return
-  saveLoading.value = true
-  try {
-    await updateRules(filters.roomId, form)
-    ElMessage.success('保存成功')
-  } catch (e) {
-    // handled
-  } finally {
-    saveLoading.value = false
-  }
-}
-
-onMounted(() => {
-  loadRooms()
-})
+async function loadRules(){const roomId=selectedId.value, version=++loadVersion;rulesLoading.value=true;loadError.value='';loadedId.value=null;try{const {data}=await getDetail(roomId);if(version!==loadVersion||String(roomId)!==String(selectedId.value))return;study.value=data.type==='study_room';const rules=data.effectiveRules||{};Object.assign(form,{open_start_time:(data.open_start_time||'08:00').slice(0,5),open_end_time:(data.open_end_time||'22:00').slice(0,5),max_duration:Number(data.max_duration)||180,require_approval:rules.requireApproval??!!(data.require_approval??data.need_audit),require_counselor:rules.requireCounselor??!!(data.require_counselor??data.need_counselor_audit),booking_mode:rules.bookingMode||'both'});defaults.value={...(data.defaultRules||rules),openWeekdays:[...((data.defaultRules||rules).openWeekdays??[0,1,2,3,4,5,6])],checkinMethods:[...((data.defaultRules||rules).checkinMethods??['qrcode','photo'])]};Object.assign(values,rules,{openWeekdays:[...(rules.openWeekdays??[0,1,2,3,4,5,6])],checkinMethods:[...(rules.checkinMethods??defaults.value.checkinMethods)]});inherit.value=!Object.keys(data.rule_overrides||{}).length;loadedId.value=roomId}catch{if(version===loadVersion&&String(roomId)===String(selectedId.value))loadError.value='房间规则加载失败，请重试后保存'}finally{if(version===loadVersion)rulesLoading.value=false}}
+async function handleSave(){ if(saveLoading.value)return;if(rulesLoading.value||loadError.value||String(loadedId.value)!==String(selectedId.value))return ElMessage.warning('请先成功加载当前房间规则');if(!form.open_start_time||!form.open_end_time||form.open_start_time>=form.open_end_time)return ElMessage.warning('结束时间应晚于开始时间');if(!inherit.value&&(!values.checkinMethods.length||values.checkinMethods.some(method=>!['qrcode','photo'].includes(method))))return ElMessage.warning('请至少选择一种有效的签到方式');const roomId=selectedId.value, version=loadVersion, payload={...form,rule_overrides:inherit.value?{}:{...Object.fromEntries(fields.map(field=>[field.key,values[field.key]])),openWeekdays:[...values.openWeekdays],checkinMethods:[...values.checkinMethods]}};saveLoading.value=true;try{await updateRules(roomId,payload);if(String(selectedId.value)===String(roomId)&&loadVersion===version)await loadRules();ElMessage.success('保存成功')}finally{saveLoading.value=false}}
+onMounted(async()=>{if(selectedId.value)return loadRules();rooms.value=(await getList({pageSize:100})).data?.list||[];const room=rooms.value.find(r=>String(r.id)===String(route.query.roomId));if(room){selectedId.value=room.id;await loadRules()}})
 </script>
-
-<style scoped>
-.page-container {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.filter-card :deep(.el-card__body) {
-  padding-bottom: 0;
-}
-
-.table-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.table-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-}
-
-.rules-form {
-  max-width: 800px;
-}
-</style>
+<style scoped>.page-container{display:flex;flex-direction:column;gap:16px}.el-alert{margin-bottom:24px}</style>

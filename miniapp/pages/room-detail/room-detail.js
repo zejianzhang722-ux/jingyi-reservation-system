@@ -1,6 +1,7 @@
 var request = require('../../utils/request')
 var localData = require('../../utils/local-data')
 var bookingPolicy = require('../../utils/room-booking-policy')
+var facilityLabels = require('../../utils/facility-labels')
 
 function getIconKey(type) {
   var map = {
@@ -45,12 +46,8 @@ Page({
     var closeHour = data.closeHour
     if (data.open_start_time) openHour = parseInt(data.open_start_time.split(':')[0]) || 8
     if (data.open_end_time) closeHour = parseInt(data.open_end_time.split(':')[0]) || 23
-    var devices = data.devices || []
-    if (!devices.length && data.facilities) {
-      devices = typeof data.facilities === 'string'
-        ? data.facilities.split(',').filter(function (f) { return f })
-        : (data.facilities || [])
-    }
+    var devices = facilityLabels.labels(data.devices)
+    if (!devices.length) devices = facilityLabels.labels(data.facilities)
     var name = data.name || ''
     return bookingPolicy.presentRoom({
       id: data.id,
@@ -58,7 +55,7 @@ Page({
       iconKey: getIconKey(data.type || ''),
       icon: data.icon || '',
       roomNumber: data.room_number || data.roomNumber || '',
-      building: data.building || data.location || '',
+      building: [data.building_name || data.building, data.floor !== undefined && data.floor !== null ? data.floor + '楼' : ''].filter(Boolean).join(' ') || data.location || '位置未设置',
       capacity: data.capacity || 0,
       openHour: openHour || 8,
       closeHour: closeHour || 23,
@@ -69,6 +66,8 @@ Page({
       type: data.type || '',
       status: data.status || '',
       bookingPolicy: data.bookingPolicy,
+      effectiveRules:data.effectiveRules,
+      booking_mode:data.booking_mode,
       booking_channel: data.booking_channel,
       need_counselor: data.need_counselor || data.need_counselor_audit || false
     })
@@ -108,12 +107,12 @@ Page({
     var room = this.data.room
     if (!room || !room.canGroupReserve) return
     wx.navigateTo({
-      url: '/pages/room-timeline/room-timeline?roomId=' + room.id + '&reservationMode=group'
+      url: bookingPolicy.canonicalType(room.type) === 'study_room' ? '/pages/group-reserve/group-reserve?roomId=' + room.id : '/pages/room-timeline/room-timeline?roomId=' + room.id + '&reservationMode=group'
     })
   },
 
   onViewRules: function () {
-    wx.navigateTo({ url: '/pages/rules/rules?type=' + (this.data.room ? this.data.room.type : '') })
+    wx.navigateTo({ url: '/pages/rules/rules?roomId=' + this.data.roomId + '&type=' + (this.data.room ? this.data.room.type : '') })
   },
 
   onCompareTap: function () {

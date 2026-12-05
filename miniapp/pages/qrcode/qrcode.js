@@ -1,6 +1,6 @@
 var request = require('../../utils/request')
 var util = require('../../utils/util')
-var localData = require('../../utils/local-data')
+var checkinWindow = require('../../utils/checkin-window')
 
 Page({
   data: {
@@ -17,29 +17,15 @@ Page({
   },
 
   onLoad: function (options) {
-    this._pageVisible = true
-    var id = options.id
-    if (id) {
-      this.loadReservation(id, options)
-    }
+    this._reservationId=options.id
   },
-
-  onShow: function () {
-    this._pageVisible = true
+  onShow: function(){
+    this._pageVisible=true
+    if(this._reservationId)this.loadReservation(this._reservationId)
     clearInterval(this._statusTimer)
-    var self = this
-    this._statusTimer = setInterval(function () { self.syncCheckinStatus() }, 5000)
-    this.syncCheckinStatus()
-    if (this.data.reservation && !this.data.isExpired && !this.data.loading) {
-      this.loadVoucherCode(this.data.reservation.id)
-    }
+    var self=this;this._statusTimer=setInterval(function(){self.syncCheckinStatus()},5000)
   },
-
-  onHide: function () {
-    this._pageVisible = false
-    this.clearCredentialTimers()
-    clearInterval(this._statusTimer)
-  },
+  onHide: function(){this._pageVisible=false;this._loadVersion=(this._loadVersion||0)+1;this.clearCredentialTimers();clearInterval(this._timer);clearInterval(this._statusTimer);this.setData({qrCodeUrl:'',checkinReady:false})},
   syncCheckinStatus: function () {
     if (!this._pageVisible || !this.data.reservation || this._statusBusy) return
     var self = this
@@ -75,6 +61,7 @@ Page({
       endTime: data.end_time || data.endTime || '',
       seatName: this.normalizeSeatName(data),
       status: data.status || '',
+      effectiveRules: data.effectiveRules || (data.room || {}).effectiveRules,
       userName: data.real_name || data.userName || data.nickname || '',
       qrCodeUrl: '',
       voucherCode: ''
@@ -117,11 +104,15 @@ Page({
 
   loadVoucherCode: function (id) {
     var that = this
-    if (this._refreshing || !id || this.data.isExpired) return
+    if (this._refreshing || !id || !this._pageVisible || !this.data.reservation) return
+    var state=checkinWindow.getCheckinWindow(this.data.reservation)
+    if(!state.canSubmit || state.methods.indexOf('qrcode')<0)return
+    var version=this._loadVersion
     this._refreshing = true
     this.setData({ refreshing: true, credentialError: '' })
 
     request.get('/reservation/' + id + '/qrcode', {}, { silent: true }).then(function (data) {
+      if(that._pageVisible===false||version!==that._loadVersion||!checkinWindow.getCheckinWindow(that.data.reservation).canSubmit)return
       var expiresAt = data.expiresAt || new Date(Date.now() + (Number(data.expiresIn) || 60) * 1000).toISOString()
       that.setData({
         qrCodeUrl: data.qrcode || data.qrCodeUrl || '',
@@ -133,6 +124,7 @@ Page({
       })
       that.scheduleCredentialRefresh(expiresAt, data.refreshAfter)
     }).catch(function (err) {
+      if(that._pageVisible===false||version!==that._loadVersion)return
       var message = err && err.message ? err.message : '动态凭证加载失败'
       that.setData({
         qrCodeUrl: '',
@@ -152,81 +144,31 @@ Page({
   },
 
   loadReservation: function (id, options) {
-    var that = this
-    request.get('/reservation/' + id).then(function (data) {
-      var reservation = that.transformReservation(data)
-      var isExpired = reservation.status === 'completed' || reservation.status === 'cancelled' || reservation.status === 'checked_in'
-      that.setData({
-        reservation: reservation,
-        qrCodeUrl: '',
-        isExpired: isExpired,
-        loading: false
-      })
-      if (!isExpired) {
-        that.loadVoucherCode(id)
-        that.startCountdown(reservation)
-      }
-    }).catch(function () {
-      var room = options.roomId ? localData.getRoomById(options.roomId) : null
-      var fallback = {
-        id: id,
-        roomId: options.roomId || '',
-        roomName: options.roomName || (room ? room.name : '功能房'),
-        date: options.date || util.formatDate(new Date(), 'YYYY-MM-DD'),
-        startTime: options.startTime || '09:00',
-        endTime: options.endTime || '11:00',
-        status: options.status || 'approved',
-        userName: options.userName || '当前用户',
-        qrCodeUrl: '',
-        voucherCode: ''
-      }
-      that.setData({
-        reservation: fallback,
-        qrCodeUrl: '',
-        credentialError: '无法读取预约信息，请检查网络后重试',
-        isExpired: false,
-        loading: false
-      })
-      that.startCountdown(fallback)
-    })
+    var that=this,version=this._loadVersion=(this._loadVersion||0)+1
+    this.clearCredentialTimers();clearInterval(this._timer)
+    this.setData({loading:true,loadError:'',qrCodeUrl:'',refreshing:false,checkinReady:false})
+    return request.get('/reservation/'+id).then(function(data){
+      if(that._pageVisible===false||version!==that._loadVersion)return
+      var reservation=that.transformReservation(data)
+      that.setData({reservation:reservation,checkedIn:['checked_in','using','completed'].indexOf(reservation.status)>=0,loading:false})
+      that.startCountdown(reservation)
+      that.syncCheckinStatus()
+    }).catch(function(){if(that._pageVisible===false||version!==that._loadVersion)return;that.setData({reservation:null,loading:false,loadError:'无法读取预约信息，请返回后重试'})})
   },
-
-  startCountdown: function (reservation) {
-    var that = this
-    var endTime = new Date(reservation.date + 'T' + reservation.endTime)
-    var now = new Date()
-
-    if (now >= endTime) {
-      this.setData({ isExpired: true, countdown: '已过期' })
-      this.clearCredentialTimers()
-      return
+  startCountdown: function(){
+    var that=this
+    clearInterval(this._timer)
+    function update(){
+      var state=checkinWindow.getCheckinWindow(that.data.reservation), allowed=state.methods.indexOf('qrcode')>=0
+      var ready=state.canSubmit&&allowed&&!that.data.checkedIn
+      that.setData({checkinReady:ready,isExpired:state.expired||!state.canEnter&&!state.early,checkinMessage:allowed?state.message:'此预约不支持二维码签到',countdown:state.countdown})
+      if(!ready){that.clearCredentialTimers();that.setData({qrCodeUrl:'',credentialReference:'',credentialCountdown:''})}
+      else if(!that.data.qrCodeUrl&&!that._refreshing)that.loadVoucherCode(that.data.reservation.id)
     }
-
-    if (this._timer) clearInterval(this._timer)
-    this._timer = setInterval(function () {
-      var current = new Date()
-      var diff = endTime.getTime() - current.getTime()
-      if (diff <= 0) {
-        clearInterval(that._timer)
-        that.clearCredentialTimers()
-        that.setData({ isExpired: true, countdown: '已过期', qrCodeUrl: '' })
-        return
-      }
-      var hours = Math.floor(diff / (1000 * 60 * 60))
-      var minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
-      var seconds = Math.floor((diff % (1000 * 60)) / 1000)
-      that.setData({
-        countdown: (hours > 0 ? hours + '时' : '') + minutes + '分' + seconds + '秒'
-      })
-    }, 1000)
+    update()
+    if(this._pageVisible)this._timer=setInterval(update,1000)
   },
-
-  onUnload: function () {
-    this._pageVisible = false
-    if (this._timer) clearInterval(this._timer)
-    this.clearCredentialTimers()
-    clearInterval(this._statusTimer)
-  },
+  onUnload: function(){this.onHide()},
 
   onRefreshQRCode: function () {
     if (this.data.reservation && !this.data.isExpired) {

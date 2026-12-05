@@ -2,6 +2,7 @@ var dialog = require('../../utils/dialog')
 var request = require('../../utils/request')
 var util = require('../../utils/util')
 var auth = require('../../utils/auth')
+var timeFormat = require('../../utils/time-format')
 
 function toNumber(value, fallback) {
   if (value === undefined || value === null || value === '') return fallback
@@ -17,8 +18,8 @@ function normalizeCreditRecord(item, index) {
     reason: item.description || item.reason || '暂无原因',
     type: item.type || 'credit',
     change: change,
-    scoreAfter: item.score_after !== undefined && item.score_after !== null ? item.score_after : (item.score !== undefined && item.score !== null ? item.score : ''),
-    time: item.created_at || item.createdAt || item.date || ''
+    scoreAfter: item.score_after !== undefined && item.score_after !== null ? item.score_after : (item.after_score !== undefined && item.after_score !== null ? item.after_score : ''),
+    time: timeFormat.datetime(item.created_at || item.createdAt || item.date || '', '—')
   }
 }
 
@@ -47,6 +48,7 @@ Page({
       completedCount: 0,
       recentReservations: []
     },
+    loadError: '',
     loading: true
   },
 
@@ -54,20 +56,22 @@ Page({
     var mode = options.tab === 'stats' ? 'stats' : 'credit'
     this.setData({ mode: mode })
     wx.setNavigationBarTitle({ title: mode === 'stats' ? '使用统计' : '信用分明细' })
-    if (mode === 'stats') {
-      this.loadUsageStats()
-    } else {
-      this.loadCreditDetail()
-    }
+  },
+
+  onShow: function () { return this.retryLoad() },
+  onPullDownRefresh: function () { return this.retryLoad().then(function(){wx.stopPullDownRefresh()}) },
+  retryLoad: function () {
+    this.setData({loading:true,loadError:''})
+    return this.data.mode === 'stats' ? this.loadUsageStats() : this.loadCreditDetail()
   },
 
   loadCreditDetail: function () {
     var that = this
-    request.get('/user/credit', {}, { silent: true }).then(function (data) {
+    return request.get('/user/credit', {}, { silent: true }).then(function (data) {
       var cachedUser = auth.getUserInfo() || {}
       var score = toNumber(data.creditScore !== undefined ? data.creditScore : data.score, toNumber(cachedUser.credit_score !== undefined ? cachedUser.credit_score : cachedUser.creditScore, 100))
       var rules = data.rules || null
-      var logs = data.records || data.recentLogs || []
+      var logs = data.records || data.logs || data.recentLogs || []
       auth.setUserInfo(Object.assign({}, cachedUser, { credit_score: score, creditScore: score }))
       that.setData({
         creditScore: score,
@@ -78,15 +82,7 @@ Page({
         loading: false
       })
     }).catch(function () {
-      var cachedUser = auth.getUserInfo() || {}
-      var fallbackScore = toNumber(cachedUser.credit_score !== undefined ? cachedUser.credit_score : cachedUser.creditScore, 100)
-      that.setData({
-        creditScore: fallbackScore,
-        creditColorValue: util.getCreditColorValue(fallbackScore),
-        creditProgress: Math.max(0, Math.min(100, fallbackScore / 120 * 100)),
-        records: [],
-        loading: false
-      })
+      that.setData({loading:false,loadError:'信用分明细加载失败，已保留上次记录，请重试。'})
     })
   },
 
@@ -107,7 +103,7 @@ Page({
 
   loadUsageStats: function () {
     var that = this
-    request.get('/user/stats', {}, { silent: true }).then(function (data) {
+    return request.get('/user/stats', {}, { silent: true }).then(function (data) {
       var recent = data.recentReservations || []
       that.setData({
         stats: {
@@ -120,7 +116,7 @@ Page({
         loading: false
       })
     }).catch(function () {
-      that.setData({ loading: false })
+      that.setData({ loading: false, loadError:'使用统计加载失败，已保留上次数据，请重试。' })
     })
   }
 })

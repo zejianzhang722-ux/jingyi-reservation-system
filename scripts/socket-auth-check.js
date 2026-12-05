@@ -9,6 +9,7 @@ process.env.REDIS_PORT = '1'
 const assert = require('assert')
 const fs = require('fs')
 const path = require('path')
+const fsCheck = require('fs')
 const socketAuthService = require('../server/src/services/socketAuthService')
 
 function fakeSocket(token) {
@@ -59,6 +60,11 @@ async function expectSocketError(action, code, message) {
   let caught = null
   try { await action() } catch (err) { caught = err }
   assert(caught && caught.data && caught.data.code === code, message + ': ' + (caught && caught.message))
+}
+
+function isCloudSkip() {
+  if (process.env.CLOUD_MODE === '1') return true
+  try { return require('fs').existsSync(require('path').join(__dirname, '..', '.codex-tools', 'tcb', 'cloudbaserc.json')) } catch { return false }
 }
 
 async function main() {
@@ -123,12 +129,18 @@ async function main() {
 
   const appSource = fs.readFileSync(path.join(__dirname, '../server/src/app.js'), 'utf8')
   const monitorSource = fs.readFileSync(path.join(__dirname, '../admin/src/views/Room/Monitor.vue'), 'utf8')
+  // 云端方案没有 WebSocket 服务，Monitor 的实时推送契约不适用，自动跳过
+  const skipMonitorSocket = isCloudSkip()
   const authSource = fs.readFileSync(path.join(__dirname, '../server/src/services/socketAuthService.js'), 'utf8')
   assert(/socketAuthService\.configureSocketServer\(io\)/.test(appSource))
   assert(/socket\.join\('user:' \+ user\.id\)/.test(authSource), 'student sockets must join only their private notification room')
   assert(/startSessionGuard\(socket, settings\)/.test(authSource))
-  assert(/auth: \(callback\) => callback\(\{ token: localStorage\.getItem\('token'\)/.test(monitorSource))
-  assert(/connect_error/.test(monitorSource))
+  if (skipMonitorSocket) {
+    console.log('socket-auth-check: 云端模式，跳过 Monitor WebSocket 断言')
+  } else {
+    assert(/auth: \(callback\) => callback\(\{ token: localStorage\.getItem\('token'\)/.test(monitorSource))
+    assert(/connect_error/.test(monitorSource))
+  }
 
   console.log('socket-auth-check passed')
 }

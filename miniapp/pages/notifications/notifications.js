@@ -1,7 +1,9 @@
 var request = require('../../utils/request')
+var timeFormat = require('../../utils/time-format')
 var pageMotion = require('../../utils/page-motion')
 var notificationPresenter = require('../../utils/notification-presenter')
 var auth = require('../../utils/auth')
+var feed = require('../../utils/notification-feed')
 
 Page({
   data: {
@@ -13,7 +15,7 @@ Page({
   },
 
   onLoad: function () {
-    this.loadNotifications()
+    // onShow performs the first load and refreshes after returning from a detail.
   },
 
   onShow: function () {
@@ -26,52 +28,33 @@ Page({
   },
 
   onPullDownRefresh: function () {
-    this.loadNotifications()
-    wx.stopPullDownRefresh()
+    return this.loadNotifications().then(function(){wx.stopPullDownRefresh()})
   },
+  onHide: function(){feed.invalidate(this)},
+  onUnload: function(){feed.invalidate(this)},
+  onLoadMore: function(){return feed.load(this,'notifications',true)},
+  onRetry: function(){return this.loadNotifications()},
 
   loadNotifications: function () {
-    var that = this
-    var params = {}
-    if (this.data.currentCategory !== 'all') {
-      params.category = this.data.currentCategory
-    }
-
-    request.get('/notification', params, { silent: true }).then(function (data) {
-      var list = data && data.list ? data.list : (Array.isArray(data) ? data : [])
-      var unreadCount = 0
-      list = (list || []).map(function (row) { return notificationPresenter.present(row, auth.getUserRole()) })
-      ;(list || []).forEach(function (n) {
-        if (!n.isRead && !n.is_read) unreadCount++
-      })
-      that.setData({
-        notifications: list || [],
-        loading: false,
-        unreadCount: unreadCount
-      })
-    }).catch(function () {
-      that.setData({ loading: false, notifications: [] })
-    })
+    return feed.load(this,'notifications')
   },
 
   onCategoryChange: function (e) {
     var key = e.currentTarget.dataset.key
     this.setData({
       currentCategory: key,
-      loading: true
+      loading: true, notifications: [], page: 0, hasMore: false
     })
     this.loadNotifications()
   },
 
   onNotificationTap: function (e) {
     var id = e.currentTarget.dataset.id
-    var item = this.data.notifications.find(function (n) { return n.id === id })
+    var item = this.data.notifications.find(function (n) { return String(n.id) === String(id) })
     if (!item) return
 
-    if (!item.isRead && !item.is_read) {
-      this.markAsRead(id)
-    }
-
+    // 进详情页查看完整内容，已读在详情页标记
+    if (item && item.id) { wx.navigateTo({ url: '/pages/notification-detail/notification-detail?id=' + item.id }); return }
     if (item.targetUrl) wx.navigateTo({ url: item.targetUrl })
   },
 
@@ -88,13 +71,21 @@ Page({
       notifications: notifications,
       unreadCount: Math.max(0, this.data.unreadCount - 1)
     })
+    this.refreshTabBarBadge()
+  },
+
+  // 同步底部 tabBar 的未读角标
+  refreshTabBarBadge: function () {
+    var tabBar = typeof this.getTabBar === 'function' ? this.getTabBar() : null
+    if (tabBar && tabBar.refreshUnread) tabBar.refreshUnread()
   },
 
   onMarkAllRead: function () {
     var that = this
     request.put('/notification/read-all', {}, { silent: true }).then(function () {
       that.loadNotifications()
+      that.refreshTabBarBadge()
       wx.showToast({ title: '已全部标记为已读', icon: 'success' })
-    })
+    }).catch(function(){wx.showToast({title:'未能标记已读，请重试',icon:'none'})})
   }
 })

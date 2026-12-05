@@ -107,6 +107,7 @@ const desktopOnlyRoutes = [
   'SeatManage',
   'RulesConfig',
   'AccountManage',
+  'AppSettings',
   'CreditConfig',
   'PosterPosition',
   'SystemAnnouncements',

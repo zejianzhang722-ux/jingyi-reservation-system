@@ -1,5 +1,6 @@
 var request = require('../../utils/request')
 var util = require('../../utils/util')
+var facilityLabels = require('../../utils/facility-labels')
 
 Page({
   data: {
@@ -27,10 +28,8 @@ Page({
     if (r.open_end_time) {
       closeHour = parseInt(r.open_end_time.split(':')[0]) || 23
     }
-    var devices = r.devices || []
-    if (!devices.length && r.facilities) {
-      devices = typeof r.facilities === 'string' ? r.facilities.split(',').filter(function (f) { return f }) : (r.facilities || [])
-    }
+    var devices = facilityLabels.labels(r.devices)
+    if (!devices.length) devices = facilityLabels.labels(r.facilities)
     r.roomNumber = r.room_number || r.roomNumber || ''
     r.openHour = openHour || 8
     r.closeHour = closeHour || 23

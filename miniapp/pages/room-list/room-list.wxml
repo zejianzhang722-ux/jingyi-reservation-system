@@ -1,7 +1,7 @@
 <view class="container motion-page motion-stack">
   <view class="offline-tip" wx:if="{{isOffline}}">
     <view class="offline-dot"></view>
-    <text class="offline-text">当前显示本地数据，连接服务器后会自动刷新。</text>
+    <text class="offline-text">暂时无法更新，正在重连；也可下拉重试。</text>
   </view>
 
   <view class="room-list" wx:if="{{!loading}}">
@@ -37,7 +37,7 @@
           <text class="facility-tag" wx:for="{{item.facilityList}}" wx:for-item="f" wx:key="*this">{{f}}</text>
         </view>
         <view class="room-item-audit" wx:if="{{item.need_counselor_audit || item.need_counselor}}">
-          <text class="audit-tag">需辅导员审核</text>
+          <text class="audit-tag">需重点复核</text>
         </view>
       </view>
     </view>

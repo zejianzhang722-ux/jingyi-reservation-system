@@ -82,6 +82,7 @@ const CATEGORIES = {
   psychology:  { mode: 'stroke', d: "<path d='M12 20S4 14.5 4 9a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 5.5-8 11-8 11z'/>", grad: 'linear-gradient(145deg,#F2558F,#d63384)' },
   room:        { mode: 'stroke', d: "<path d='M5 21V4h9v17'/><path d='M14 9h5v12'/><path d='M8 8h2M8 12h2M8 16h2'/>", grad: 'linear-gradient(145deg,#7C8AA5,#56627A)' },
   discussion:  { mode: 'stroke', d: "<circle cx='9' cy='8' r='3'/><path d='M3.5 19a5.5 5.5 0 0 1 11 0'/><path d='M16 6.2a3 3 0 0 1 0 5.6'/><path d='M16.5 19a5.5 5.5 0 0 0-2.2-4.4'/>", grad: 'linear-gradient(145deg,#2DD4D4,#0fb5b5)' },
+  poster:      { mode: 'stroke', d: "<rect x='3' y='4' width='18' height='16' rx='2'/><circle cx='8.5' cy='9.5' r='1.5'/><path d='M21 16l-5-5-9 9'/>", grad: 'linear-gradient(145deg,#D4A35A,#9c6b2a)' },
 };
 
 const lines = [];

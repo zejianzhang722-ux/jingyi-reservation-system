@@ -20,6 +20,24 @@ function normalizeNoshow(value) {
   }
 }
 
+var CREDIT_COLORS = { good: '#39b980', warning: '#f5a623', restricted: '#e5593b', banned: '#8c4a3f', blocked: '#8c4a3f' }
+
+function buildCreditSegments(distribution) {
+  return arrayOrEmpty(distribution).map(function (item) {
+    return { label: creditLevelLabel(item.level), value: numberOrZero(item.count), color: CREDIT_COLORS[item.level] || '#9aa7b4' }
+  })
+}
+
+function buildNoshowSegments(dashboard, noshowRaw) {
+  var total = numberOrZero(dashboard && dashboard.todayReservations)
+  var noshow = numberOrZero((noshowRaw || {}).totalNoshow)
+  var onTime = Math.max(total - noshow, 0)
+  return [
+    { label: '正常使用', value: onTime, color: '#39b980' },
+    { label: '爽约', value: noshow, color: '#e5593b' }
+  ].filter(function (item) { return item.value > 0 })
+}
+
 function creditLevelLabel(level) {
   if (level === 'good') return '良好'
   if (level === 'warning') return '需注意'
@@ -98,12 +116,16 @@ Page({
     this._requestVersion = (this._requestVersion || 0) + 1
     var requestVersion = this._requestVersion
     this.setData({ pageStatus: 'loading', errorMessage: '' })
+    // 单个接口失败不应让整页变成"加载失败"，逐项兜底后再合并
+    var settle = function (promise) {
+      return promise.then(function (data) { return { ok: true, data: data } }).catch(function (error) { return { ok: false, error: error } })
+    }
     return Promise.all([
-      request.get('/stats/dashboard', {}, { silent: true }),
-      request.get('/stats/usage-rate', {}, { silent: true }),
-      request.get('/stats/noshow', {}, { silent: true }),
-      request.get('/stats/users', {}, { silent: true })
-    ]).then(function (results) {
+      settle(request.get('/stats/dashboard', {}, { silent: true })),
+      settle(request.get('/stats/usage-rate', {}, { silent: true })),
+      settle(request.get('/stats/noshow', {}, { silent: true })),
+      settle(request.get('/stats/users', {}, { silent: true }))
+    ]).then(function (settled) {
       if (requestVersion !== that._requestVersion) return
       if (!auth.isLoggedIn() || !auth.isAdmin()) {
         that._requestVersion += 1
@@ -115,6 +137,16 @@ Page({
         that.applyRole(currentRole)
         return that.loadData()
       }
+      var failed = settled.filter(function (item) { return !item.ok })
+      if (failed.length) {
+        var firstError = failed[0] && failed[0].error
+        that.setData({
+          pageStatus: 'error',
+          errorMessage: '统计数据加载失败：' + ((firstError && firstError.message) || '网络异常') + '，下拉可重试'
+        })
+        return
+      }
+      var results = settled.map(function (item) { return item.ok ? item.data : null })
       var source = results[0] || {}
       var usageRows = arrayOrEmpty(results[1]).slice(0, 8).map(function (item) {
         item = item && typeof item === 'object' ? item : {}
@@ -126,6 +158,7 @@ Page({
         }
       })
       var userStats = results[3] || {}
+      var maxCount = usageRows.reduce(function (max, row) { return Math.max(max, row.reservationCount) }, 0) || 1
       that.setData({
         pageStatus: 'ready',
         errorMessage: '',
@@ -136,16 +169,27 @@ Page({
           usingCount: numberOrZero(source.usingCount !== undefined ? source.usingCount : source.inUseCount),
           activeRoomCount: numberOrZero(source.activeRoomCount)
         },
-        usageRows: usageRows,
+        usageRows: usageRows.map(function (row) {
+          return Object.assign({}, row, { percent: maxCount ? Math.round(row.reservationCount / maxCount * 100) : 0 })
+        }),
+        usageMax: maxCount,
         noshow: normalizeNoshow(results[2]),
-        creditDistribution: normalizeCreditDistribution(userStats.creditDistribution)
+        creditDistribution: normalizeCreditDistribution(userStats.creditDistribution),
+        trendLabels: (source.trend && source.trend.dates) || [],
+        trendSeries: [
+          { name: '预约', color: '#2f7fd8', data: (source.trend && source.trend.reservations) || [] },
+          { name: '使用', color: '#39b980', data: (source.trend && source.trend.used) || [] },
+          { name: '爽约', color: '#e5593b', data: (source.trend && source.trend.noshow) || [] }
+        ],
+        noshowSegments: buildNoshowSegments(source, results[2]),
+        creditSegments: buildCreditSegments(userStats.creditDistribution)
       })
-    }).catch(function () {
+    }).catch(function (error) {
       if (requestVersion !== that._requestVersion) return
       if (!auth.isLoggedIn() || !auth.isAdmin() || auth.getUserRole() !== requestRole) return
       that.setData({
         pageStatus: 'error',
-        errorMessage: '统计数据加载失败，请检查网络后重新加载'
+        errorMessage: '统计数据加载失败：' + ((error && error.message) || '网络异常') + '，下拉可重试'
       })
     })
   },

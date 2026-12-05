@@ -2,7 +2,7 @@ var request = require('../../utils/request')
 var auth = require('../../utils/auth')
 var policy = require('../../utils/admin-policy')
 var dialog = require('../../utils/dialog')
-var STATUS = { open: '开放中', closed: '已关闭', maintenance: '维护中', counselor_only: '联系辅导员预约' }
+var STATUS = { open: '开放中', closed: '已关闭', maintenance: '维护中', counselor_only: '联系预约负责人预约' }
 Page({
   data: { roomId: 0, room: null, reservations: [], loading: true, error: '', canConfigure: false, saving: false },
   hasAccess: function() { return auth.isLoggedIn() && policy.can(auth.getUserRole(), 'roomView') },

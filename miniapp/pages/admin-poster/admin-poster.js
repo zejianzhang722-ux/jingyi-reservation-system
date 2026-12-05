@@ -51,14 +51,17 @@ Page({
       wx.showToast({ title: '当前账号无海报审核权限', icon: 'none' })
       wx.reLaunch({ url: '/pages/admin-manage/admin-manage' })
     } else {
-      wx.reLaunch({ url: '/pages/login/login' })
+      wx.reLaunch({ url: require('../../utils/admin-notice').currentLoginUrl() })
     }
     return false
   },
 
-  onLoad: function () {
+  onLoad: function (options) {
+    this._posterId = options && /^[1-9]\d{0,15}$/.test(String(options.posterId || '')) ? String(options.posterId) : ''
+    this.setData({ fromNotice: !!(options && options.notice) })
     this.ensureAccess()
   },
+  onNoticeHome: function() { require('../../utils/admin-notice').cancel(); wx.reLaunch({ url: auth.getAdminHome() }) },
 
   onShow: function () {
     if (!this.ensureAccess()) return
@@ -75,11 +78,12 @@ Page({
     var requestVersion = this._listRequestVersion
     if (append) this.setData({ loadingMore: true, loadMoreError: '' })
     else this.setData({ loading: true, loadingMore: false, error: '', loadMoreError: '' })
-    return request.get('/poster', {
+    var loading = this._posterId ? request.get('/poster/' + this._posterId, {}, { silent: true }).then(function(row) { return { list: [row], total: 1, page: 1, pageSize: 20 } }) : request.get('/poster', {
       status: 'pending',
       page: requestedPage,
       pageSize: this.data.pageSize
-    }, { silent: true }).then(function (data) {
+    }, { silent: true })
+    return loading.then(function (data) {
       if (requestVersion !== that._listRequestVersion) return
       if (!that.hasAccess()) {
         that.ensureAccess()
@@ -119,7 +123,8 @@ Page({
         total: total,
         hasMore: hasMore
       })
-    }).catch(function () {
+      if (that._posterId && !that._openedNotice) { that._openedNotice = true; that.onViewDetail({ currentTarget: { dataset: { id: that._posterId } } }) }
+    }).catch(function (error) {
       if (requestVersion !== that._listRequestVersion) return
       if (!that.hasAccess()) {
         that.ensureAccess()
@@ -136,7 +141,7 @@ Page({
         list: [],
         loading: false,
         loadingMore: false,
-        error: '海报审核暂时未能加载',
+        error: that._posterId ? (error.message || '此海报申请已不存在或无权查看') : '海报审核暂时未能加载',
         loadMoreError: '',
         page: 1,
         total: 0,
@@ -205,7 +210,7 @@ Page({
     if (!this.ensureAccess()) return;
     var row = this.data.list.find(function(item) { return String(item.id) === String(e.currentTarget.dataset.id) }); if (!row) return;
     dialog.show(this, { title: row.title || '海报申请详情', imageUrl: row.previewUrl, showCancel: false, confirmText: '关闭', sections: [
-      { title: '投放申请', items: ['申请人：' + (row.real_name || row.nickname || '未填写'), '申请组织：' + (row.organization || '未填写'), '投放位置：' + (row.position_name || row.position || '未填写'), '投放日期：' + String(row.start_date || '').slice(0,10) + ' 至 ' + String(row.end_date || '').slice(0,10), '联系信息：' + (row.contact_name || '未填写') + ' ' + (row.contact_phone || '')] },
+      { title: '投放申请', items: ['申请人：' + (row.userName || row.applicantName || row.real_name || row.nickname || '未填写'), '发起方：' + (row.organization || '未填写'), '投放位置：' + (row.position_name || row.position || '未填写'), '投放日期：' + String(row.start_date || '').slice(0,10) + ' 至 ' + String(row.end_date || '').slice(0,10), '联系人：' + (row.contactName || row.contact_name || '未填写'), '联系电话：' + (row.contactPhone || row.contact_phone || '未填写')] },
       { title: '内容说明', items: [row.description || '未填写内容说明', row.previewUrl ? '点击海报图片可放大查看。' : '申请人未上传海报图片，可填写理由退回补充。'] }
     ] });
   },

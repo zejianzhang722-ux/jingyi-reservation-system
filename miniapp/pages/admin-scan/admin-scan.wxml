@@ -1,2 +1,3 @@
 <include src="../../templates/dorm-layout.wxml" />
+<view class="card"><button bindtap="openExceptionRecords">异常跟进与签到记录</button></view>
 <admin-nav selected="manage"></admin-nav>

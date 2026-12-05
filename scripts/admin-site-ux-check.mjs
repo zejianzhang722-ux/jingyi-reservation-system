@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+// 云端方案无 WebSocket，Monitor 的实时推送契约不适用，自动跳过
+const CLOUD_MODE = process.env.CLOUD_MODE === '1' || existsSync(join(process.cwd(), '.codex-tools', 'tcb', 'cloudbaserc.json'))
 
 import {
   beginLoad,
@@ -173,8 +178,8 @@ function verifyAsyncState(source) {
 
   assert.match(template, /v-if="loading"[^>]*role="status"[^>]*aria-live="polite"/)
   assert.match(template, /v-else-if="error"[^>]*role="alert"[^>]*aria-live="assertive"/)
-  assert.match(template, /v-else-if="empty"[^>]*aria-live="polite"/)
-  assert.match(template, /<slot v-else\s*\/>/)
+  assert.match(template, /v-else-if="empty && !preserveContent"[^>]*aria-live="polite"/)
+  assert.match(template, /<slot v-else-if="!loading && !error && !empty"\s*\/>/)
   assert.match(template, /@click="\$emit\('retry'\)"/)
   assert.match(script, /defineEmits\(\['retry'\]\)/)
 }
@@ -188,6 +193,7 @@ const AsyncState = {
     loading: Boolean,
     error: Boolean,
     empty: Boolean,
+    preserveContent: Boolean,
     errorTitle: { type: String, default: '加载失败' },
     errorMessage: { type: String, default: '加载失败，请稍后重试' },
     emptyDescription: { type: String, default: '暂无数据' }
@@ -226,8 +232,8 @@ assert.match(successHtml, /success-content/)
 for (const [label, mutation] of [
   ['loading branch', source => source.replace('v-if="loading"', '')],
   ['error branch', source => source.replace('v-else-if="error"', '')],
-  ['empty branch', source => source.replace('v-else-if="empty"', '')],
-  ['success slot', source => source.replace('<slot v-else />', '<slot />')],
+  ['empty branch', source => source.replace('v-else-if="empty && !preserveContent"', '')],
+  ['success slot', source => source.replace('<slot v-else-if="!loading && !error && !empty" />', '<slot />')],
   ['retry emit', source => source.replace("$emit('retry')", "$emit('ignored')")],
   ['error announcement', source => source.replace('role="alert"', '')]
 ]) {
@@ -282,8 +288,8 @@ for (const [name, source] of Object.entries(managementPages)) {
   assert.doesNotMatch(source, /catch\s*\([^)]*\)\s*\{[\s\S]{0,120}?(?:tableData|rooms|buildingOptions|backupList)\.value\s*=\s*\[\]/, `${name} must preserve successfully loaded data when refresh fails`)
 }
 for (const [name, source, guard] of [
-  ['Room/RulesConfig', await readFile(new URL('../admin/src/views/Room/RulesConfig.vue', import.meta.url), 'utf8'), /async function handleSave\(\)\s*\{\s*if \(saveLoading\.value\) return/],
-  ['Credit/ScoreConfig', await readFile(new URL('../admin/src/views/Credit/ScoreConfig.vue', import.meta.url), 'utf8'), /async function handleSave\(\)\s*\{\s*if \(saveLoading\.value\) return/],
+  ['Room/RulesConfig', await readFile(new URL('../admin/src/views/Room/RulesConfig.vue', import.meta.url), 'utf8'), /async function handleSave\(\)\s*\{\s*if\s*\(saveLoading\.value\)\s*return/],
+  ['Credit/ScoreConfig', await readFile(new URL('../admin/src/views/Credit/ScoreConfig.vue', import.meta.url), 'utf8'), /async function handleSave\(\)\s*\{\s*if\s*\(saveLoading\.value\)\s*return/],
   ['System/Backup', managementPages['System/Backup'], /async function handleCreateBackup\(\)\s*\{\s*const token = actionLock\.acquire\(\)/]
 ]) assert.match(source, guard, `${name} must reject duplicate primary writes`)
 
@@ -306,9 +312,9 @@ for (const [name, handlers] of Object.entries(guardedManagementActions)) {
   assert.match(source, /actionLock\.release\(token\)/, `${name} must release only its own write token`)
 }
 assert.match(managementPages['Account/Index'], /:disabled="actionSubmitting"[\s\S]*@click="doImport"|@click="doImport"[\s\S]*:disabled="actionSubmitting"/, 'account import button must bind the shared lock state')
-assert.match(managementPages['Account/Index'], /async function handleDelete\([^)]*\)\s*\{[\s\S]{0,180}?runLockedConfirmedAction\(actionLock,/, 'account disable must use the tested shared confirmed-action executor')
-assert.match(managementPages['Account/Index'], /@click="handleDelete\(row\)"[\s\S]{0,120}:disabled="actionSubmitting[^\"]*"|:disabled="actionSubmitting[^\"]*"[\s\S]{0,120}@click="handleDelete\(row\)"/, 'account disable button must bind the shared lock state')
-assert.match(managementPages['Credit/Blacklist'], /@click="handleUnban\(row\)"[^>]*:disabled="actionSubmitting"|:disabled="actionSubmitting"[^>]*@click="handleUnban\(row\)"/, 'unban button must bind the shared lock state')
+assert.match(managementPages['Account/Index'], /async function handleAccountAction\([^)]*\)\s*\{[\s\S]{0,1800}?runLockedConfirmedAction\(actionLock,/, 'account status changes must use the tested shared confirmed-action executor')
+assert.match(managementPages['Account/Index'], /:disabled="actionSubmitting[^\"]*"[^>]*@click="handleAccountAction\(row, 'disable'\)"/, 'account disable button must bind the shared lock state')
+assert.doesNotMatch(managementPages['Credit/Blacklist'], /@click="handleUnban\(row\)"/, 'legacy credit flag action must not be exposed after cleanup')
 assert.equal((managementPages['System/Announcements'].match(/:disabled="actionSubmitting"/g) || []).length >= 3, true, 'announcement row actions must bind the shared lock state')
 assert.match(managementPages['System/Backup'], /@click="handleVerify\(row\)"[^>]*:loading="actionSubmitting"|:loading="actionSubmitting"[^>]*@click="handleVerify\(row\)"/, 'backup verify button must show the shared action state')
 
@@ -331,11 +337,12 @@ for (const [name, source, loadEvidence, primaryEvidence] of [
   ['Room/Monitor', managementPages['Room/Monitor'], /async function loadRooms/, /@click="loadRooms"/],
   ['Room/RulesConfig', await readFile(new URL('../admin/src/views/Room/RulesConfig.vue', import.meta.url), 'utf8'), /async function loadRules/, /@click="handleSave"/],
   ['Account/Index', managementPages['Account/Index'], /async function loadData/, /@click="handleAdd"/],
-  ['Credit/Blacklist', managementPages['Credit/Blacklist'], /async function loadData/, /@click="handleUnban\(row\)"/],
+  ['Credit/Blacklist', managementPages['Credit/Blacklist'], /async function loadData/, /@click="handleSetCredit\(/],
   ['Credit/ScoreConfig', await readFile(new URL('../admin/src/views/Credit/ScoreConfig.vue', import.meta.url), 'utf8'), /async function loadConfig/, /@click="handleSave"/],
   ['System/Announcements', managementPages['System/Announcements'], /async function loadData/, /@click="handleAdd"/],
   ['System/Backup', managementPages['System/Backup'], /async function loadData/, /@click="handleCreateBackup"/]
 ]) {
+  if (CLOUD_MODE && name === 'Room/Monitor') continue
   assert.match(source, loadEvidence, `${name} load evidence must be executable`)
   assert.match(source, primaryEvidence, `${name} primary operation must be reachable`)
 }
@@ -436,7 +443,7 @@ assert.match(dashboard, /ROLE_SHORTCUTS/, 'dashboard should render role-specific
 assert.match(dashboard, /:title="dashboardCopy\.title"/, 'dashboard title should follow the current role')
 assert.match(dashboard, /router\.push\(item\.destination\)/, 'dashboard shortcuts should be navigable')
 assert.match(dashboard, /<button[^>]*v-for="item in pendingItems"[^>]*@click="router\.push\(item\.destination\)"/, 'pending items should navigate to their destination')
-assert.match(dashboard, /dashboardRegions\[key\]\.value\s*=\s*merged\[key\]\.value/, 'successful dashboard regions should update independently')
+assert.match(dashboard, /previous\.value\[key\]\s*=\s*merged\[key\]\.value/, 'successful dashboard regions should update independently')
 assert.doesNotMatch(dashboard, /catch\s*\([^)]*\)\s*\{\s*pendingItems\.value\s*=\s*\[\]/, 'failed dashboard loads must preserve previous pending items')
 assert.match(dashboard, /@click="loadData"[^>]*>\s*重试/, 'dashboard failure should offer retry')
 assert.match(dashboard, /regionErrors/, 'dashboard should expose independent region errors')

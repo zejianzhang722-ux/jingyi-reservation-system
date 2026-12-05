@@ -1,0 +1,5 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict')
+let page,calls=0,resolvePost,payload
+vm.runInNewContext(fs.readFileSync('miniapp/pages/poster-apply/poster-apply.js','utf8'),{Page:p=>page=p,require:id=>id.includes('/request')?{post:(url,body)=>{calls++;payload=body;return new Promise(r=>resolvePost=r)}}:id.includes('subscribeMessage')?{requestSubscribe(){}}:{},wx:{showToast(){}},setTimeout(){}})
+page.data=structuredClone(page.data);page.setData=function(values){Object.assign(this.data,values)}
+;(async()=>{Object.assign(page.data.form,{positionId:1,title:'测试',organization:'同学',contactPerson:'联系人',contactPhone:'123',startDate:'2026-12-04',endDate:'2026-12-06'});await page.onSubmit();assert.equal(calls,0);page.data.form.contactPhone='13800000000';const first=page.onSubmit();page.onSubmit();assert.equal(calls,1);assert(payload.requestId);resolvePost({});await first;console.log('poster miniapp phone validation and duplicate submit guard passed')})().catch(error=>{console.error(error);process.exitCode=1})

@@ -10,7 +10,7 @@
     >
       <el-select v-model="filters.type" placeholder="违规类型" clearable style="width: 150px" @change="onSearch">
         <el-option label="爽约" value="noshow" />
-        <el-option label="超时未签退" value="overtime" />
+        <el-option label="历史签退记录" value="overtime" />
         <el-option label="损坏设施" value="damage" />
         <el-option label="违规使用" value="violation" />
         <el-option label="海报违规" value="poster_violation" />
@@ -25,7 +25,7 @@
     <el-alert v-if="loadError && tableData.length" :title="loadError" type="warning" show-icon :closable="false" />
 
     <el-card shadow="never">
-      <AsyncState
+      <AsyncState preserve-content
         :loading="loading"
         :error="!!loadError && !tableData.length"
         :empty="!loading && !loadError && !filteredTableData.length"
@@ -36,23 +36,23 @@
           <el-button type="primary" @click="resetFilters">重置筛选</el-button>
         </template>
 
-        <el-table :data="filteredTableData" stripe>
-          <el-table-column prop="userName" label="学生姓名" width="100" />
-          <el-table-column prop="studentId" label="学号" width="130" />
+        <admin-data-table table-key="credit.violations.0" remote-source="/credit/violations" :reload="onSearch" :data="filteredTableData" stripe>
+          <el-table-column prop="userName" label="学生姓名" width="100" :formatter="$formatAdminCell" />
+          <el-table-column prop="studentId" label="学号" width="130" :formatter="$formatAdminCell" />
           <el-table-column prop="type" label="违规类型" width="110">
             <template #default="{ row }">
               <el-tag :type="typeMap[row.type]?.tagType || 'info'" size="small">{{ typeMap[row.type]?.label || '其他违规' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip :formatter="$formatAdminCell" />
           <el-table-column prop="deduction" label="扣分" width="80">
             <template #default="{ row }">
               <span style="color: #FF4D4F; font-weight: 600;">-{{ row.deduction }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="createdAt" label="记录时间" width="170" />
-          <el-table-column prop="operatorName" label="操作人" width="100" />
-        </el-table>
+          <el-table-column prop="createdAt" label="记录时间" width="170" :formatter="$formatAdminCell" />
+          <el-table-column prop="operatorName" label="操作人" width="100" :formatter="$formatAdminCell" />
+        </admin-data-table>
 
         <div class="pagination-wrap">
           <el-pagination
@@ -68,7 +68,7 @@
       </AsyncState>
     </el-card>
 
-    <el-dialog v-model="createDialogVisible" title="创建违规记录" width="500px">
+    <el-dialog append-to-body v-model="createDialogVisible" title="创建违规记录" width="500px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="学号" prop="studentId">
           <el-input v-model="form.studentId" placeholder="请输入学号" />
@@ -76,7 +76,6 @@
         <el-form-item label="违规类型" prop="type">
           <el-select v-model="form.type" placeholder="请选择" style="width: 100%">
             <el-option label="爽约" value="noshow" />
-            <el-option label="超时未签退" value="overtime" />
             <el-option label="损坏设施" value="damage" />
             <el-option label="违规使用" value="misuse" />
             <el-option label="海报违规" value="poster" />
@@ -117,7 +116,7 @@ const formRef = ref(null)
 
 const typeMap = {
   noshow: { label: '爽约', tagType: 'danger' },
-  overtime: { label: '超时未签退', tagType: 'warning' },
+  overtime: { label: '历史签退记录', tagType: 'warning' },
   damage: { label: '损坏设施', tagType: 'danger' },
   violation: { label: '违规使用', tagType: 'warning' },
   misuse: { label: '违规使用', tagType: 'warning' },

@@ -4,7 +4,7 @@
       <el-col :span="16">
         <el-card shadow="never">
           <div class="table-header">
-            <span class="table-title">实时签到面板</span>
+            <span class="table-title">签到记录与照片凭证</span><el-checkbox v-model="includeCompleted" @change="loadCurrentList">包含已签退记录</el-checkbox>
             <el-tag type="success">当前在用 {{ currentList.length }} 人</el-tag>
           </div>
 
@@ -17,19 +17,21 @@
             @export="handleExport"
           />
 
-          <el-table :data="filteredList" v-loading="loading" stripe>
-            <el-table-column prop="userName" label="学生姓名" width="100" />
-            <el-table-column prop="studentId" label="学号" width="130" />
-            <el-table-column prop="roomName" label="功能房" width="130" />
-            <el-table-column prop="seatNumber" label="座位号" width="80" />
-            <el-table-column prop="checkinTime" label="签到时间" width="170" />
-            <el-table-column prop="duration" label="已用时" width="90" />
+          <admin-data-table table-key="checkin.manage.0" remote-source="/checkin/current" :reload="handleSearch" :data="filteredList" v-loading="loading" stripe>
+            <el-table-column prop="userName" label="学生姓名" width="100" :formatter="$formatAdminCell" />
+            <el-table-column prop="studentId" label="学号" width="130" :formatter="$formatAdminCell" />
+            <el-table-column prop="roomName" label="功能房" width="130" :formatter="$formatAdminCell" />
+            <el-table-column prop="seatNumber" label="座位号" width="80" :formatter="$formatAdminCell" />
+            <el-table-column prop="checkinTime" label="签到时间" width="170" :formatter="$formatAdminCell" />
+            <el-table-column prop="duration" label="已用时" width="90" :formatter="$formatAdminCell" />
+            <el-table-column prop="checkin_type" label="签到方式" width="110"><template #default="{row}">{{ row.checkin_type === 'photo' ? '现场拍照' : '二维码 / 核验' }}</template></el-table-column>
+            <el-table-column label="照片凭证" width="110"><template #default="{row}"><el-image v-if="row.photoUrl" :src="row.photoUrl" :preview-src-list="[row.photoUrl]" preview-teleported fit="cover" style="width:64px;height:48px;border-radius:8px" /></template></el-table-column>
             <el-table-column label="操作" width="160" fixed="right">
               <template #default="{ row }">
-                <el-button type="warning" size="small" link @click="handleCheckout(row)">手动签退</el-button>
+                <el-button type="warning" size="small" link :disabled="!!row.checkout_time" @click="handleCheckout(row)">手动签退</el-button>
               </template>
             </el-table-column>
-          </el-table>
+          </admin-data-table>
 
           <div class="pagination-wrap">
             <el-pagination
@@ -125,6 +127,7 @@ import ListToolbar from '@/components/admin/ListToolbar.vue'
 
 const loading = ref(false)
 const patrolSubmitting = ref(false)
+const includeCompleted = ref(false)
 const currentList = ref([])
 const roomOptions = ref([])
 const patrolOptions = ref([])
@@ -145,17 +148,9 @@ function computeDuration(checkinTime) {
   return hours > 0 ? `${hours}小时${minutes}分` : `${minutes}分`
 }
 
-// 关键词搜索：后端 GET /checkin/current 仅支持分页、不支持 keyword，
-// 因此对当前已加载列表做前端过滤（该路由未挂 paginationRules，pageSize 可自由取值）。
 const keyword = ref('')
-const filteredList = computed(function() {
-  const kw = keyword.value.trim().toLowerCase()
-  if (!kw) return currentList.value
-  return currentList.value.filter(function(item) {
-    return String(item.userName || '').toLowerCase().indexOf(kw) >= 0 ||
-      String(item.studentId || '').toLowerCase().indexOf(kw) >= 0
-  })
-})
+function buildParams(){return {keyword:keyword.value.trim(),includeCompleted:includeCompleted.value ? 1 : undefined}}
+const filteredList = computed(() => currentList.value)
 
 function handleSearch() {
   pagination.page = 1
@@ -180,7 +175,7 @@ const exportColumns = [
 
 async function handleExport() {
   try {
-    const rows = await fetchAllPages(getCurrentList, {}, { pageSize: 100, maxPages: 20 })
+    const rows = await fetchAllPages(getCurrentList, buildParams(), { pageSize: 100, maxPages: 20 })
     const list = rows.map(function(item) {
       return Object.assign({}, item, { duration: computeDuration(item.checkinTime) })
     })
@@ -194,7 +189,7 @@ async function handleExport() {
 async function loadCurrentList() {
   loading.value = true
   try {
-    const res = await getCurrentList({ page: pagination.page, pageSize: pagination.pageSize })
+    const res = await getCurrentList({ ...buildParams(), page: pagination.page, pageSize: pagination.pageSize })
     currentList.value = (res.data?.list || []).map(function(item) {
       return Object.assign({}, item, { duration: computeDuration(item.checkinTime) })
     })

@@ -1,6 +1,7 @@
 var dialog = require('../../utils/dialog')
 var request = require('../../utils/request')
 var auth = require('../../utils/auth')
+var timeFormat = require('../../utils/time-format')
 var adminPolicy = require('../../utils/admin-policy')
 
 function fingerprintValue(value) {
@@ -19,7 +20,7 @@ Page({
   ensureFeedbackAccess: function () {
     if (!auth.isLoggedIn() || !auth.isAdmin()) {
       this.clearFeedbackData()
-      wx.reLaunch({ url: '/pages/login/login' })
+      wx.reLaunch({ url: require('../../utils/admin-notice').currentLoginUrl() })
       return false
     }
     if (!this.hasFeedbackAccess()) {
@@ -48,9 +49,12 @@ Page({
     ])
   },
   onLoad: function (options) {
+    this._feedbackId = options && /^[1-9]\d{0,15}$/.test(String(options.feedbackId || '')) ? String(options.feedbackId) : ''
+    this.setData({ fromNotice: !!(options && options.notice) })
     if (!this.ensureFeedbackAccess()) return
     this.setData({ filterStatus: this.normalizeStatus(options && options.status) })
   },
+  onNoticeHome: function() { require('../../utils/admin-notice').cancel(); wx.reLaunch({ url: auth.getAdminHome() }) },
   onShow: function () { if (this.ensureFeedbackAccess()) return this.loadFeedback() },
   loadFeedback: function () {
     if (!this.ensureFeedbackAccess()) return Promise.resolve()
@@ -58,7 +62,9 @@ Page({
     var requestContext = this.requestContextFingerprint()
     this._feedbackRequestVersion = (this._feedbackRequestVersion || 0) + 1
     var requestVersion = this._feedbackRequestVersion
-    return request.get('/feedback', { status: this.data.filterStatus }, { silent: true }).then(function (data) {
+    this.setData({ loadError: '' })
+    var loading = this._feedbackId ? request.get('/feedback/' + this._feedbackId, {}, { silent: true }).then(function(row) { return { list: [row] } }) : request.get('/feedback', { status: this.data.filterStatus }, { silent: true })
+    return loading.then(function (data) {
       if (!that.hasFeedbackAccess()) {
         that.clearFeedbackData()
         return
@@ -70,8 +76,11 @@ Page({
         return
       }
       var list = data.list || data || []
-      that.setData({ list: Array.isArray(list) ? list : [] })
-    }).catch(function () {
+      var rows = (Array.isArray(list) ? list : []).map(function (row) {
+        return Object.assign({}, row, { timeText: timeFormat.datetime(row.createdAt || row.created_at) })
+      })
+      that.setData({ list: rows })
+    }).catch(function (error) {
       if (!that.hasFeedbackAccess()) {
         that.clearFeedbackData()
         return
@@ -82,7 +91,7 @@ Page({
         if (that.hasFeedbackAccess()) return that.loadFeedback()
         return
       }
-      that.setData({ list: [] })
+      that.setData({ list: [], loadError: that._feedbackId ? (error.message || '此反馈已不存在或无权查看') : '反馈暂时无法加载，请重试' })
     })
   },
   onFilter: function (e) {

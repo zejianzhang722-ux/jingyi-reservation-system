@@ -34,8 +34,10 @@
         <input class="confirm-input" placeholder="请输入11位手机号" type="number" maxlength="11" value="{{phone}}" bindinput="onPhoneInput" />
       </view>
       <view class="confirm-input-row">
-        <text class="confirm-label">一卡通号</text>
-        <input class="confirm-input" placeholder="请输入6位一卡通号" type="number" maxlength="6" value="{{cardNo}}" bindinput="onCardNoInput" />
+        <block wx:if="{{!hideCardNo}}">
+          <text class="confirm-label">一卡通号</text>
+          <input class="confirm-input" placeholder="请输入6位一卡通号" type="number" maxlength="6" value="{{cardNo}}" bindinput="onCardNoInput" />
+        </block>
       </view>
     </view>
 
@@ -121,11 +123,11 @@
         <view class="checkbox {{agreedRules ? 'checkbox-checked' : ''}}"></view>
         <text class="agree-text">我已阅读并同意</text>
       </view>
-      <text class="agree-link" bindtap="onViewRules">《管理制度》</text>
+      <text class="agree-link" bindtap="onViewRules">《使用须知》</text>
     </view>
   </view>
 
   <view wx:if="{{room && !bookingBlocked}}" class="submit-btn {{submitting ? 'btn-disabled' : 'btn-primary'}}" bindtap="onSubmit">
-    {{submitting ? '提交中...' : (reservationMode === 'group' ? '创建组团预约' : '确认预约')}}
+    {{submitting ? '提交中...' : (reservationMode === 'group' ? '下一步：填写参与人' : '确认预约')}}
   </view>
 </view>

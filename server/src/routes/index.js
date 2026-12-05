@@ -3,6 +3,10 @@ const router = express.Router();
 const { auth } = require('../middleware/auth');
 const roleAuth = require('../middleware/roleAuth');
 const opsRoutes = require('./ops');
+const brandingController = require('../controllers/brandingController');
+
+router.get('/app-info', brandingController.get);
+router.put('/app-info', auth, roleAuth.requireRole('super_admin'), brandingController.update);
 
 router.use('/auth', require('./auth'));
 router.use('/user', require('./user'));

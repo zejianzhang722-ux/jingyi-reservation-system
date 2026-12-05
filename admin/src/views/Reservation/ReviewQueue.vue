@@ -38,7 +38,7 @@
     <el-alert v-if="loadError && tableData.length" :title="loadError" type="warning" show-icon :closable="false" />
     <el-alert v-if="actionError" :title="actionError" type="error" show-icon closable @close="actionError = ''" />
     <el-card shadow="never">
-      <AsyncState
+      <AsyncState preserve-content
         :loading="loading"
         :error="!!loadError && !tableData.length"
         :empty="!loading && !loadError && !filteredRows.length"
@@ -49,15 +49,15 @@
           <el-button type="primary" @click="resetFilters">重置筛选</el-button>
         </template>
 
-        <el-table class="review-motion-table" :data="filteredRows" @selection-change="handleSelectionChange" stripe>
+        <admin-data-table table-key="reservation.reviewqueue.0" remote-source="/audit/pending" :reload="onSearch" class="review-motion-table" :data="filteredRows" @selection-change="handleSelectionChange" stripe>
           <el-table-column type="selection" width="50" />
-          <el-table-column prop="userName" label="预约人" width="110" />
-          <el-table-column prop="studentId" label="学号" width="130" />
-          <el-table-column prop="roomName" label="功能房" min-width="150" />
-          <el-table-column prop="date" label="预约日期" width="120" />
-          <el-table-column prop="timeSlot" label="时间段" width="160" />
-          <el-table-column prop="purpose" label="用途" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="createdAt" label="提交时间" width="170" />
+          <el-table-column prop="userName" label="预约人" width="110" :formatter="$formatAdminCell" />
+          <el-table-column prop="studentId" label="学号" width="130" :formatter="$formatAdminCell" />
+          <el-table-column prop="roomName" label="功能房" min-width="150" :formatter="$formatAdminCell" />
+          <el-table-column prop="date" label="预约日期" width="120" :formatter="$formatAdminCell" />
+          <el-table-column prop="timeSlot" label="时间段" width="160" :formatter="$formatAdminCell" />
+          <el-table-column prop="purpose" label="用途" min-width="180" show-overflow-tooltip :formatter="$formatAdminCell" />
+          <el-table-column prop="createdAt" label="提交时间" width="170" :formatter="$formatAdminCell" />
           <el-table-column label="操作" width="190" fixed="right">
             <template #default="{ row }">
               <el-button type="success" size="small" link :loading="actionSubmitting" :disabled="actionSubmitting" @click="handleApprove(row)">通过</el-button>
@@ -65,7 +65,7 @@
               <el-button type="primary" size="small" link @click="openDetail(row)">详情</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </admin-data-table>
 
         <div class="pagination-wrap">
           <el-pagination
@@ -81,7 +81,7 @@
       </AsyncState>
     </el-card>
 
-    <el-dialog v-model="returnDialogVisible" title="退回预约" width="500px">
+    <el-dialog append-to-body v-model="returnDialogVisible" title="退回预约" width="500px">
       <el-form :model="returnForm" label-width="90px">
         <el-form-item label="常用原因">
           <el-select v-model="returnTemplate" placeholder="选择后可继续修改" clearable style="width: 100%" @change="applyReturnTemplate">
@@ -108,7 +108,7 @@
         <el-descriptions-item label="预约日期">{{ currentRow.date }}</el-descriptions-item>
         <el-descriptions-item label="时间段">{{ currentRow.timeSlot }}</el-descriptions-item>
         <el-descriptions-item label="用途">{{ currentRow.purpose }}</el-descriptions-item>
-        <el-descriptions-item label="提交时间">{{ currentRow.createdAt }}</el-descriptions-item>
+        <el-descriptions-item label="提交时间">{{ $formatAdminTime(currentRow.createdAt) }}</el-descriptions-item>
       </el-descriptions>
 
       <div class="trail-section" v-if="currentRow">
@@ -125,7 +125,7 @@
             <el-timeline-item
               v-for="item in trailList"
               :key="item.id"
-              :timestamp="item.createdAt || ''"
+              :timestamp="$formatAdminTime(item.createdAt)"
               :type="trailActionType(item.action)"
               placement="top"
             >
@@ -203,28 +203,20 @@ const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
 const returnForm = reactive({ reason: '', id: null, ids: [] })
 
 // 查询参数单一来源：列表加载与导出共用，保证「导出结果 == 当前筛选视图」。
-// 实测后端 GET /audit/pending（scopedQueryController.pendingAuditList）仅认
-// type / buildingId / roomId / date / page / pageSize，**不认 keyword**，故关键词走前端兜底。
+// 服务端在分页前筛选，列表与导出共用条件。
 function buildParams() {
   return {
     type: 'admin',
     roomId: filters.roomId,
-    date: filters.date
+    date: filters.date,
+    keyword: filters.keyword.trim()
   }
 }
 
-// 前端兜底过滤：后端不支持 keyword，按预约人 / 学号在本地数据里匹配。
-function matchFilters(row) {
-  const keyword = String(filters.keyword || '').trim().toLowerCase()
-  if (!keyword) return true
-  return String(row.userName || '').toLowerCase().includes(keyword) ||
-    String(row.studentId || '').toLowerCase().includes(keyword)
-}
-
-// 表格数据源：服务端筛选后的当页数据 + 关键词前端过滤。
-const filteredRows = computed(() => tableData.value.filter(row => matchFilters(row)))
+const filteredRows = computed(() => tableData.value)
 
 async function loadData() {
+  selectedIds.value = []
   loading.value = true
   loadError.value = ''
   try {
@@ -262,7 +254,7 @@ async function loadTrail(id) {
   }
 }
 
-// 筛选条件变化后回到第 1 页（roomId / date 为服务端筛选，keyword 为前端过滤）。
+// 筛选条件变化后回到第1页。
 function onSearch() {
   pagination.page = 1
   loadData()
@@ -277,7 +269,7 @@ function resetFilters() {
 }
 
 // 导出「筛选后全量」：后端 paginationRules 限制 pageSize<=100，不能一次性要 10000，
-// 必须按页循环拉取；keyword 后端不认，拉全量后套用与列表完全一致的 matchFilters。
+// 导出沿用列表条件，逐页获取匹配记录。
 async function handleExport() {
   try {
     const list = await fetchAllPages(getPending, buildParams(), {
@@ -286,7 +278,7 @@ async function handleExport() {
       // 注：getPending 当前签名只有 (params)，options 暂不生效；保留以对齐其他页面约定。
       options: { silentError: true }
     })
-    const rows = list.filter(row => matchFilters(row))
+    const rows = list
     if (!exportXlsx(exportColumns, rows, '导出_预约审核队列')) return
     ElMessage.success(`导出成功，共 ${rows.length} 条`)
   } catch (e) {

@@ -213,3 +213,39 @@
   font-size: 26rpx;
   color: var(--text-hint);
 }
+
+/* 候补队列 */
+.waitlist-card {
+  margin: 0 24rpx 16rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: #fff7e6;
+  border: 1rpx solid #ffe0a3;
+}
+.waitlist-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+.waitlist-title { font-size: 30rpx; font-weight: 600; color: #d46b08; }
+.waitlist-count { font-size: 24rpx; color: #ad6800; }
+.waitlist-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 0;
+  border-top: 1rpx solid #ffe7ba;
+}
+.waitlist-item:first-child { border-top: none; }
+.waitlist-main { display: flex; flex-direction: column; gap: 6rpx; flex: 1; }
+.waitlist-room { font-size: 28rpx; color: #333; }
+.waitlist-desc { font-size: 24rpx; color: #8c6d33; }
+.waitlist-btn {
+  padding: 8rpx 24rpx;
+  font-size: 24rpx;
+  color: #d46b08;
+  border: 1rpx solid #ffd591;
+  border-radius: 999rpx;
+  background: #fff;
+}

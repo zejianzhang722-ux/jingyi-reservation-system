@@ -1,0 +1,21 @@
+const assert = require('node:assert/strict')
+let model
+try { model = require('../miniapp/utils/home-summary') } catch (_) { model = {} }
+assert.equal(typeof model.reservationCard, 'function', '首页需要预约卡片模型')
+const r={id:'r',status:'approved',date:'2026-12-04',start_time:'10:00',end_time:'11:00',room_name:'阅览室',building_name:'敬一楼'}
+let card=model.reservationCard(r,Date.parse('2026-12-04T09:44:59+08:00'))
+assert.equal(card.canCheckin,false)
+assert.match(card.hint,/00时00分01秒/)
+assert.equal(card.location,'敬一楼 · 阅览室')
+card=model.reservationCard(r,Date.parse('2026-12-04T09:45:00+08:00'))
+assert.equal(card.canCheckin,true)
+assert.equal(card.actionText,'现场签到')
+assert.equal(model.reservationCard({...r,status:'pending'}).actionText,'查看审批进度')
+assert.equal(model.reservationCard({...r,status:'cancelled',cancel_reason:'设备维护'}).reason,'设备维护')
+assert.equal(model.reservationCard({...r,status:'cancelled'}).canCheckin,false)
+assert.equal(model.reservationCard(null),null)
+assert.equal(model.reservationCard({...r,effectiveRules:{checkinMethods:[]}},Date.parse('2026-12-04T10:00:00+08:00')).canCheckin,false)
+assert.equal(model.reservationCard(r,Date.parse('2026-12-04T10:15:01+08:00')).canCheckin,false)
+assert.deepEqual(model.groupCard({id:'g',members:[{name:'甲',status:'confirmed'},{name:'乙',status:'invited'},{name:'丙',status:'rejected'}]}).pendingNames,['乙'])
+assert.equal(model.groupCard({members:[{status:'confirmed'},{status:'invited'}]}).confirmedCount,1)
+console.log('student home summary boundaries passed')

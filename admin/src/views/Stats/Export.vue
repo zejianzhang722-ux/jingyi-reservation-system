@@ -73,26 +73,27 @@
           <el-tag size="small" type="info">关闭页面后不保留</el-tag>
         </div>
       </template>
-      <el-table :data="exportHistory" stripe>
+      <admin-data-table table-key="stats.export.0" :data="exportHistory" stripe>
         <el-table-column prop="type" label="报表类型" width="150">
           <template #default="{ row }">{{ typeLabels[row.type] || '其他报表' }}</template>
         </el-table-column>
-        <el-table-column prop="dateRange" label="时间范围" width="220" />
-        <el-table-column prop="format" label="格式" width="90" />
-        <el-table-column prop="createdAt" label="导出时间" width="180" />
-        <el-table-column prop="fileSize" label="文件大小" width="110" />
+        <el-table-column prop="dateRange" label="时间范围" width="220" :formatter="$formatAdminCell" />
+        <el-table-column prop="format" label="格式" width="90" :formatter="$formatAdminCell" />
+        <el-table-column prop="createdAt" label="导出时间" width="180" :formatter="$formatAdminCell" />
+        <el-table-column prop="fileSize" label="文件大小" width="110" :formatter="$formatAdminCell" />
         <el-table-column label="操作" width="120">
           <template #default="{ row }">
             <el-button type="primary" size="small" link @click="handleDownload(row)">重新导出</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </admin-data-table>
       <el-empty v-if="!exportHistory.length" description="本页暂无导出记录" :image-size="90" />
     </el-card>
   </PageShell>
 </template>
 
 <script setup>
+import { formatAdminTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { exportData } from '@/api/stats'
 import { getList as getRoomList } from '@/api/room'
@@ -112,11 +113,7 @@ function fmtTime(value) {
   return text.length >= 5 ? text.slice(0, 5) : text
 }
 
-function fmtDateTime(value) {
-  if (!value) return ''
-  const d = dayjs(value)
-  return d.isValid() ? d.format('YYYY-MM-DD HH:mm:ss') : String(value)
-}
+function fmtDateTime(value) { return formatAdminTime(value) }
 
 // 预约类报表（reservations / usage / noshow / checkin 均走后端同一查询分支）
 const RESERVATION_FIELDS = {
@@ -267,7 +264,7 @@ async function handleExport() {
       type: form.type,
       dateRange: `${form.dateRange[0]} ~ ${form.dateRange[1]}`,
       format: form.format,
-      createdAt: new Date().toLocaleString(),
+      createdAt: formatAdminTime(new Date().toISOString()),
       fileSize: `${sizeKb} KB`,
       fileName
     })

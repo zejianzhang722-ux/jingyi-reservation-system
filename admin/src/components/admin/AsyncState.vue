@@ -8,12 +8,13 @@
       <el-button type="primary" @click="$emit('retry')">重新加载</el-button>
     </template>
   </el-result>
-  <div v-else-if="empty" class="async-state async-state--empty" aria-live="polite">
+  <div v-else-if="empty && !preserveContent" class="async-state async-state--empty" aria-live="polite">
     <el-empty :description="emptyDescription">
       <slot name="empty-action" />
     </el-empty>
   </div>
-  <slot v-else />
+  <div v-if="preserveContent" v-show="!loading && !error" class="async-state-content"><slot /></div>
+  <slot v-else-if="!loading && !error && !empty" />
 </template>
 
 <script setup>
@@ -27,6 +28,7 @@
  * 既有调用点（如 Stats/Overview.vue）无需改动。
  */
 defineProps({
+  preserveContent: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
   error: { type: Boolean, default: false },
   empty: { type: Boolean, default: false },

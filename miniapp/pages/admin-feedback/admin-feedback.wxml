@@ -1,7 +1,7 @@
 <view class="container motion-page motion-stack">
   <view class="header">
     <text class="title">反馈管理</text>
-    <view class="filter-tabs">
+    <view class="filter-tabs" wx:if="{{!fromNotice}}">
       <view class="tab {{filterStatus === '' ? 'active' : ''}}" bindtap="onFilter" data-status="">全部</view>
       <view class="tab {{filterStatus === 'pending' ? 'active' : ''}}" bindtap="onFilter" data-status="pending">待处理</view>
       <view class="tab {{filterStatus === 'resolved' ? 'active' : ''}}" bindtap="onFilter" data-status="resolved">已处理</view>
@@ -20,7 +20,7 @@
         <text class="reply-content">{{item.reply}}</text>
       </view>
       <view class="item-footer">
-        <text class="item-time">{{item.createdAt || item.created_at}}</text>
+        <text class="item-time">{{item.timeText}}</text>
         <view class="item-actions" wx:if="{{item.status !== 'resolved'}}">
           <view class="ui-btn ui-btn-primary ui-btn-md" data-id="{{item.id}}" bindtap="showReply">回复</view>
           <view class="ui-btn ui-btn-ghost ui-btn-md" data-id="{{item.id}}" bindtap="onResolve">标记已处理</view>
@@ -36,8 +36,9 @@
     </view>
   </view>
   <view class="empty" wx:else>
-    <text>暂无反馈</text>
+    <text>{{loadError || '暂无反馈'}}</text>
   </view>
 </view>
 
 <app-dialog id="app-dialog" />
+<view wx:if="{{fromNotice}}"><button class="ui-btn ui-btn-ghost" bindtap="onNoticeHome">返回管理首页</button></view>

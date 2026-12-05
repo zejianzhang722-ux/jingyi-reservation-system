@@ -1,6 +1,6 @@
 <view class="container motion-page motion-stack">
   <view class="header">
-    <text class="title">宿生管理</text>
+    <text class="title">预约者管理</text>
     <view class="search-bar">
       <input class="search-input" placeholder="搜索学号/姓名" value="{{keyword}}" bindinput="onSearch" placeholder-style="color:#999" />
     </view>

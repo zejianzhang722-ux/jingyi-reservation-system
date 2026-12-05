@@ -5,7 +5,7 @@ var adminPolicy = require('../../utils/admin-policy')
 
 var PRESETS = {
   ordinary: { label: '预约审核', status: 'pending' },
-  priority: { label: '辅导员审核', status: 'counselor_pending', capability: 'counselorApproval' },
+  priority: { label: '重点预约复核', status: 'counselor_pending', capability: 'counselorApproval' },
   actionable: { label: '全部可处理', actionable: 1 },
   today: { label: '今日预约', today: true },
   in_use: { label: '使用中', status: 'checked_in' }
@@ -19,7 +19,7 @@ function fingerprintValue(value) {
 
 Page({
   data: {
-    list: [], roomId: '', roomName: '',
+    list: [], roomId: '', roomName: '', loading: false, loadError: '',
     filterPreset: '',
     filterLabel: '',
     filterStatus: '',
@@ -28,7 +28,7 @@ Page({
     page: 1,
     hasMore: true,
     processingById: {},
-    statusMap: { pending: '待审批', counselor_pending: '待辅导员审批', approved: '已通过', rejected: '已拒绝', cancelled: '已取消', checked_in: '使用中', completed: '已完成' }
+    statusMap: { pending: '待审批', counselor_pending: '待专项审核人审批', approved: '已通过', rejected: '已拒绝', cancelled: '已取消', checked_in: '使用中', completed: '已完成' }
   },
   ensureAccess: function () {
     var role = auth.getUserRole()
@@ -39,12 +39,7 @@ Page({
     return true
   },
   todayString: function () {
-    var today = new Date()
-    var month = String(today.getMonth() + 1)
-    var day = String(today.getDate())
-    if (month.length < 2) month = '0' + month
-    if (day.length < 2) day = '0' + day
-    return today.getFullYear() + '-' + month + '-' + day
+    return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
   },
   normalizePreset: function (preset, role) {
     if (!Object.prototype.hasOwnProperty.call(PRESETS, preset)) return ''
@@ -89,11 +84,14 @@ Page({
     this.applyPreset(options && options.preset, auth.getUserRole())
   },
   onShow: function () {
+    this._hidden = false
     if (!this.ensureAccess()) return
     this.normalizeActivePreset(auth.getUserRole())
-    this.setData({ page: 1, hasMore: true })
-    this.loadData()
+    var refreshPage=this._returnPage;this._returnPage=null
+    this.loadData(refreshPage)
   },
+  onHide: function () { this._hidden=true;this._listRequestVersion=(this._listRequestVersion||0)+1 },
+  onUnload: function () { this.onHide() },
   onPullDownRefresh: function () {
     this.setData({ page: 1, hasMore: true })
     this.loadData()
@@ -118,19 +116,23 @@ Page({
     else delete next[id]
     this.setData({ processingById: next })
   },
-  loadData: function () {
+  loadData: function (refreshPage) {
     if (!this.ensureAccess()) return Promise.resolve()
     this.normalizeActivePreset(auth.getUserRole())
     var requestContext = this.requestContextFingerprint()
     var that = this
     this._listRequestVersion = (this._listRequestVersion || 0) + 1
     var requestVersion = this._listRequestVersion
-    var params = { page: this.data.page, pageSize: 20 }; if (this.data.roomId) params.roomId = this.data.roomId
+    var page=typeof refreshPage==='number'?refreshPage:this.data.page
+    var filterKey=JSON.stringify([requestContext,this.data.roomId,this.data.filterStatus,this.data.filterPreset,this.data.filterDate,this.data.keyword])
+    if(filterKey!==this._pageKey || page===1 && !refreshPage){this._pages={};this._pageKey=filterKey}
+    this.setData({loading:true,loadError:''})
+    var params = { page: page, pageSize: 20, keyword: this.data.keyword }; if (this.data.roomId) params.roomId = this.data.roomId
     if (this.data.filterStatus) params.status = this.data.filterStatus
     if (this.data.filterPreset === 'actionable') params.actionable = 1
     if (this.data.filterDate) params.date = this.data.filterDate
     return request.get('/reservation', params, { silent: true }).then(function (data) {
-      if (requestVersion !== that._listRequestVersion) return
+      if (requestVersion !== that._listRequestVersion || that._hidden) return
       if (!that.ensureAccess()) return
       if (that.requestContextFingerprint() !== requestContext) {
         that.setData({ list: [] })
@@ -139,20 +141,16 @@ Page({
       }
       var list = data
       if (!Array.isArray(list)) list = (data && (data.list || data.reservations)) || []
-      if (that.data.keyword) {
-        var kw = that.data.keyword.toLowerCase()
-        list = list.filter(function (r) {
-          return (r.userName || r.user_name || '').toLowerCase().indexOf(kw) >= 0 ||
-            (r.roomName || r.room_name || '').toLowerCase().indexOf(kw) >= 0
-        })
-      }
       list = list.map(function (item) {
         return Object.assign({}, item, { canQuickAudit: that.canQuickAudit(item.status) })
       })
-      that.setData({ list: list, hasMore: list.length >= 20 })
+      that._pages[page]=list
+      var combined=[],seen={}
+      Object.keys(that._pages).sort(function(a,b){return Number(a)-Number(b)}).forEach(function(key){that._pages[key].forEach(function(row){if(!seen[row.id]){seen[row.id]=true;combined.push(row)}})})
+      that.setData({ list: combined, loading:false, hasMore: typeof data.total==='number' ? that.data.page*20<data.total : list.length>=20 })
     }).catch(function () {
-      if (requestVersion !== that._listRequestVersion) return
-      that.setData({ list: [] })
+      if (requestVersion !== that._listRequestVersion || that._hidden) return
+      that.setData({ loading:false,loadError:'预约更新失败，已保留当前内容，请重试' })
     })
   },
   onFilter: function (e) {
@@ -180,7 +178,7 @@ Page({
     this.loadData()
   },
   onSearch: function (e) {
-    this.setData({ keyword: e.detail.value.trim() })
+    this.setData({ keyword: e.detail.value.trim(), page:1 })
     this.loadData()
   },
   onApprove: function (e) {
@@ -239,10 +237,12 @@ Page({
     })
   },
   onViewDetail: function (e) {
+    var index=this.data.list.findIndex(function(row){return String(row.id)===String(e.currentTarget.dataset.id)})
+    this._returnPage=Math.floor(Math.max(0,index)/20)+1
     wx.navigateTo({ url: '/pages/admin-reservation-detail/admin-reservation-detail?id=' + e.currentTarget.dataset.id })
   },
   onLoadMore: function () {
-    if (!this.data.hasMore) return
+    if (!this.data.hasMore || this.data.loading) return
     this.setData({ page: this.data.page + 1 })
     this.loadData()
   }
